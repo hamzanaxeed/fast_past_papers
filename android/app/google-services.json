@@ -37,6 +37,13 @@
             {
               "client_id": "126839584501-pua9tjvkpovmptugbhkpse13rrhk202c.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "126839584501-0hatt1hepvdsaj4cqp6vru64jdkqih8m.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.fastPastPapers"
+              }
             }
           ]
         }
