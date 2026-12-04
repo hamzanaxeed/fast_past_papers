@@ -19,6 +19,7 @@ import 'image_Viewer.dart';
 import 'pdf_Viewer.dart';
 import 'login_Type.dart';
 import 'contact_Us.dart';
+import 'app_theme.dart';
 
 class TimeTableScreen extends StatefulWidget {
   const TimeTableScreen({Key? key}) : super(key: key);
@@ -110,13 +111,18 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
       error = null;
     });
     try {
-      final response = await Supabase.instance.client.storage
-          .from('timetable')
-          .list(path: path);
+      final response = await listAllStorageItems(
+        Supabase.instance.client,
+        'timetable',
+        path,
+      );
       // Filter out .keep and .emptyFolderPlaceholder files
-      final filtered = response.where((item) =>
-        item.name != '.keep' && item.name != '.emptyFolderPlaceholder'
-      ).toList();
+      final filtered = response
+          .where(
+            (item) =>
+                item.name != '.keep' && item.name != '.emptyFolderPlaceholder',
+          )
+          .toList();
       setState(() {
         currentPath = path;
         items = filtered;
@@ -133,8 +139,12 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
   bool _isFolder(FileObject file) => file.name.endsWith('_folder');
   bool _isImage(String name) {
     final ext = name.toLowerCase();
-    return ext.endsWith('.jpg') || ext.endsWith('.jpeg') || ext.endsWith('.png') || ext.endsWith('.gif');
+    return ext.endsWith('.jpg') ||
+        ext.endsWith('.jpeg') ||
+        ext.endsWith('.png') ||
+        ext.endsWith('.gif');
   }
+
   bool _isPdf(String name) => name.toLowerCase().endsWith('.pdf');
   bool _isPptx(String name) => name.toLowerCase().endsWith('.pptx');
   bool _isDocx(String name) => name.toLowerCase().endsWith('.docx');
@@ -148,8 +158,12 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
           : '$currentPath/${file.name}';
       _fetchItems(nextPath);
     } else {
-      final filePath = currentPath.isEmpty ? file.name : '$currentPath/${file.name}';
-      final url = Supabase.instance.client.storage.from('timetable').getPublicUrl(filePath);
+      final filePath = currentPath.isEmpty
+          ? file.name
+          : '$currentPath/${file.name}';
+      final url = Supabase.instance.client.storage
+          .from('timetable')
+          .getPublicUrl(filePath);
       if (_isImage(file.name)) {
         Navigator.push(
           context,
@@ -209,19 +223,11 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
     return parts.join(' / ');
   }
 
-  // Card decoration copied from welcome_Screen.dart
   BoxDecoration _cardDecoration({Color? color}) => BoxDecoration(
-        color: color ?? Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.deepPurple.withOpacity(0.10),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-        border: Border.all(color: Colors.deepPurple.withOpacity(0.08), width: 1),
-      );
+    color: color ?? Colors.white,
+    borderRadius: BorderRadius.circular(16),
+    border: Border.all(color: appBorder),
+  );
 
   // --- Create Folder Dialog (admin only) ---
   Future<void> _showCreateFolderDialog() async {
@@ -239,8 +245,9 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context, controller.text.trim());
@@ -257,13 +264,17 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
           : '$currentPath/$safeName';
 
       // Create a .keep file to represent the folder
-      final tempFile = await File('${Directory.systemTemp.path}/.keep').create();
+      final tempFile = await File(
+        '${Directory.systemTemp.path}/.keep',
+      ).create();
       await tempFile.writeAsBytes([]);
-      await Supabase.instance.client
-          .storage
+      await Supabase.instance.client.storage
           .from('timetable')
-          .upload('$folderPath/.keep', tempFile,
-              fileOptions: const FileOptions(upsert: false));
+          .upload(
+            '$folderPath/.keep',
+            tempFile,
+            fileOptions: const FileOptions(upsert: false),
+          );
       await tempFile.delete();
       await _fetchItems(currentPath);
     }
@@ -275,7 +286,9 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Only admins and editors can upload files in Timetable section.'),
+            content: Text(
+              'Only admins and editors can upload files in Timetable section.',
+            ),
             backgroundColor: Colors.red,
             behavior: SnackBarBehavior.floating,
           ),
@@ -317,7 +330,10 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                   Expanded(
                     child: ElevatedButton.icon(
                       icon: const Icon(Icons.image, color: Colors.white),
-                      label: const Text('Image', style: TextStyle(color: Colors.white)),
+                      label: const Text(
+                        'Image',
+                        style: TextStyle(color: Colors.white),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Color(0xFF1976D2),
                         foregroundColor: Colors.white,
@@ -326,7 +342,10 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        textStyle: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
                       ),
                       onPressed: () => Navigator.pop(context, 'image'),
                     ),
@@ -334,8 +353,14 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                   const SizedBox(width: 16),
                   Expanded(
                     child: ElevatedButton.icon(
-                      icon: const Icon(Icons.picture_as_pdf, color: Colors.white),
-                      label: const Text('PDF', style: TextStyle(color: Colors.white)),
+                      icon: const Icon(
+                        Icons.picture_as_pdf,
+                        color: Colors.white,
+                      ),
+                      label: const Text(
+                        'PDF',
+                        style: TextStyle(color: Colors.white),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Color(0xFF1976D2),
                         foregroundColor: Colors.white,
@@ -344,7 +369,10 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        textStyle: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
                       ),
                       onPressed: () => Navigator.pop(context, 'pdf'),
                     ),
@@ -354,7 +382,13 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
               const SizedBox(height: 10),
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel', style: TextStyle(color: Colors.red, fontWeight: FontWeight.w600)),
+                child: const Text(
+                  'Cancel',
+                  style: TextStyle(
+                    color: Colors.red,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ],
           ),
@@ -394,21 +428,35 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
       if (picked == null) return;
 
       // Ask for new file name before upload
-      final ext = picked.name.contains('.') ? picked.name.substring(picked.name.lastIndexOf('.')) : '';
-      final baseName = ext.isNotEmpty ? picked.name.substring(0, picked.name.length - ext.length) : picked.name;
+      final ext = picked.name.contains('.')
+          ? picked.name.substring(picked.name.lastIndexOf('.'))
+          : '';
+      final baseName = ext.isNotEmpty
+          ? picked.name.substring(0, picked.name.length - ext.length)
+          : picked.name;
       final nameController = TextEditingController(text: baseName);
       final newName = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
           backgroundColor: Colors.white,
-          title: const Text('Rename Image', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.deepPurple)),
+          title: const Text(
+            'Rename Image',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Colors.deepPurple,
+            ),
+          ),
           content: TextField(
             controller: nameController,
             decoration: InputDecoration(
               labelText: 'File name',
               suffixText: ext,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             autofocus: true,
           ),
@@ -418,7 +466,9 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.deepPurple,
                 side: const BorderSide(color: Colors.deepPurple),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               child: const Text('Cancel'),
             ),
@@ -431,7 +481,9 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.deepPurple,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               child: const Text('OK'),
             ),
@@ -441,7 +493,9 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
       if (newName == null || newName.trim().isEmpty) return;
 
       uploadedFileName = newName;
-      uploadedFilePath = currentPath.isEmpty ? uploadedFileName : '$currentPath/$uploadedFileName';
+      uploadedFilePath = currentPath.isEmpty
+          ? uploadedFileName
+          : '$currentPath/$uploadedFileName';
       final file = File(picked.path);
 
       // Show upload progress as a persistent SnackBar
@@ -458,9 +512,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                 const SizedBox(width: 16),
                 Expanded(
                   child: Text(
-                    progress < 1.0
-                        ? 'Uploading...'
-                        : 'Image uploaded!',
+                    progress < 1.0 ? 'Uploading...' : 'Image uploaded!',
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -476,10 +528,13 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
       scaffold.showSnackBar(uploadingSnackBar);
 
       try {
-        await Supabase.instance.client
-            .storage
+        await Supabase.instance.client.storage
             .from('timetable')
-            .upload(uploadedFilePath, file, fileOptions: const FileOptions(upsert: true));
+            .upload(
+              uploadedFilePath,
+              file,
+              fileOptions: const FileOptions(upsert: true),
+            );
         progressController.value = 1.0;
         await Future.delayed(const Duration(milliseconds: 700));
         scaffold.hideCurrentSnackBar();
@@ -489,7 +544,9 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
             backgroundColor: Colors.green,
             duration: Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(14)),
+            ),
             margin: EdgeInsets.all(16),
           ),
         );
@@ -502,32 +559,51 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
             backgroundColor: Colors.red,
             duration: const Duration(seconds: 3),
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(14)),
+            ),
             margin: const EdgeInsets.all(16),
           ),
         );
       }
     } else if (type == 'pdf') {
-      final result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf']);
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+      );
       if (result == null || result.files.single.path == null) return;
 
       // Ask for new file name before upload
       final pickedName = result.files.single.name;
-      final ext = pickedName.contains('.') ? pickedName.substring(pickedName.lastIndexOf('.')) : '';
-      final baseName = ext.isNotEmpty ? pickedName.substring(0, pickedName.length - ext.length) : pickedName;
+      final ext = pickedName.contains('.')
+          ? pickedName.substring(pickedName.lastIndexOf('.'))
+          : '';
+      final baseName = ext.isNotEmpty
+          ? pickedName.substring(0, pickedName.length - ext.length)
+          : pickedName;
       final nameController = TextEditingController(text: baseName);
       final newName = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
           backgroundColor: Colors.white,
-          title: const Text('Rename PDF', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.deepPurple)),
+          title: const Text(
+            'Rename PDF',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Colors.deepPurple,
+            ),
+          ),
           content: TextField(
             controller: nameController,
             decoration: InputDecoration(
               labelText: 'File name',
               suffixText: ext,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             autofocus: true,
           ),
@@ -537,7 +613,9 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.deepPurple,
                 side: const BorderSide(color: Colors.deepPurple),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               child: const Text('Cancel'),
             ),
@@ -550,7 +628,9 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.deepPurple,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               child: const Text('OK'),
             ),
@@ -560,7 +640,9 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
       if (newName == null || newName.trim().isEmpty) return;
 
       uploadedFileName = newName;
-      uploadedFilePath = currentPath.isEmpty ? uploadedFileName : '$currentPath/$uploadedFileName';
+      uploadedFilePath = currentPath.isEmpty
+          ? uploadedFileName
+          : '$currentPath/$uploadedFileName';
       final file = File(result.files.single.path!);
 
       // Show upload progress as a persistent SnackBar
@@ -577,9 +659,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                 const SizedBox(width: 16),
                 Expanded(
                   child: Text(
-                    progress < 1.0
-                        ? 'Uploading...'
-                        : 'PDF uploaded!',
+                    progress < 1.0 ? 'Uploading...' : 'PDF uploaded!',
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -595,10 +675,13 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
       scaffold.showSnackBar(uploadingSnackBar);
 
       try {
-        await Supabase.instance.client
-            .storage
+        await Supabase.instance.client.storage
             .from('timetable')
-            .upload(uploadedFilePath, file, fileOptions: const FileOptions(upsert: true));
+            .upload(
+              uploadedFilePath,
+              file,
+              fileOptions: const FileOptions(upsert: true),
+            );
         progressController.value = 1.0;
         await Future.delayed(const Duration(milliseconds: 700));
         scaffold.hideCurrentSnackBar();
@@ -608,7 +691,9 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
             backgroundColor: Colors.green,
             duration: Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(14)),
+            ),
             margin: EdgeInsets.all(16),
           ),
         );
@@ -621,7 +706,9 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
             backgroundColor: Colors.red,
             duration: const Duration(seconds: 3),
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(14)),
+            ),
             margin: const EdgeInsets.all(16),
           ),
         );
@@ -635,15 +722,19 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         backgroundColor: Colors.white,
         title: Row(
           children: const [
             Icon(Icons.delete, color: Colors.red, size: 28),
             SizedBox(width: 10),
-            Text('Delete', style: TextStyle(color: Colors.deepPurple, fontWeight: FontWeight.bold)),
+            Text(
+              'Delete',
+              style: TextStyle(
+                color: Colors.deepPurple,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ],
         ),
         content: Text(
@@ -657,7 +748,9 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
             style: OutlinedButton.styleFrom(
               foregroundColor: Colors.deepPurple,
               side: const BorderSide(color: Colors.deepPurple),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             child: const Text('Cancel'),
           ),
@@ -666,7 +759,9 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.red,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             child: const Text('Delete'),
           ),
@@ -677,46 +772,64 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
 
     try {
       if (isFolder) {
-        final folderPath = currentPath.isEmpty ? file.name : '$currentPath/${file.name}';
+        final folderPath = currentPath.isEmpty
+            ? file.name
+            : '$currentPath/${file.name}';
         await _deleteFolderRecursively(folderPath);
       } else {
-        final filePath = currentPath.isEmpty ? file.name : '$currentPath/${file.name}';
-        await Supabase.instance.client.storage.from('timetable').remove([filePath]);
+        final filePath = currentPath.isEmpty
+            ? file.name
+            : '$currentPath/${file.name}';
+        await Supabase.instance.client.storage.from('timetable').remove([
+          filePath,
+        ]);
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Deleted "${file.name.replaceAll('_folder', '')}"'), backgroundColor: Colors.green),
+        SnackBar(
+          content: Text('Deleted "${file.name.replaceAll('_folder', '')}"'),
+          backgroundColor: Colors.green,
+        ),
       );
       await _fetchItems(currentPath);
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Delete failed: $e'), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text('Delete failed: $e'),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }
 
   // Fix: Accept folderPath as a String, not FileObject
   Future<void> _deleteFolderRecursively(String folderPath) async {
-    final contents = await Supabase.instance.client.storage
-        .from('timetable')
-        .list(path: folderPath);
+    final contents = await listAllStorageItems(
+      Supabase.instance.client,
+      'timetable',
+      folderPath,
+    );
     for (final item in contents) {
       final itemPath = '$folderPath/${item.name}';
       if (_isFolder(item)) {
         await _deleteFolderRecursively(itemPath);
-        await Supabase.instance.client.storage.from('timetable').remove([itemPath]);
+        await Supabase.instance.client.storage.from('timetable').remove([
+          itemPath,
+        ]);
       } else {
-        await Supabase.instance.client.storage.from('timetable').remove([itemPath]);
+        await Supabase.instance.client.storage.from('timetable').remove([
+          itemPath,
+        ]);
       }
     }
-    await Supabase.instance.client.storage.from('timetable').remove([folderPath]);
+    await Supabase.instance.client.storage.from('timetable').remove([
+      folderPath,
+    ]);
   }
 
   // --- Rename logic ---
   Future<void> _showRenameDialog(FileObject file) async {
     final isFolder = _isFolder(file);
-    final oldName = isFolder
-        ? file.name.replaceAll('_folder', '')
-        : file.name;
+    final oldName = isFolder ? file.name.replaceAll('_folder', '') : file.name;
     final controller = TextEditingController(text: oldName);
     final result = await showDialog<String>(
       context: context,
@@ -731,8 +844,9 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context, controller.text.trim());
@@ -747,7 +861,11 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
     }
   }
 
-  Future<void> _renameItem(FileObject file, String newName, {required bool isFolder}) async {
+  Future<void> _renameItem(
+    FileObject file,
+    String newName, {
+    required bool isFolder,
+  }) async {
     setState(() {
       loading = true;
       error = null;
@@ -755,10 +873,18 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
     try {
       if (isFolder) {
         // Ensure _folder suffix
-        final newFolderName = newName.endsWith('_folder') ? newName : '${newName}_folder';
-        final oldPath = currentPath.isEmpty ? file.name : '$currentPath/${file.name}';
-        final parentPath = oldPath.contains('/') ? oldPath.substring(0, oldPath.lastIndexOf('/')) : '';
-        final newPath = parentPath.isEmpty ? newFolderName : '$parentPath/$newFolderName';
+        final newFolderName = newName.endsWith('_folder')
+            ? newName
+            : '${newName}_folder';
+        final oldPath = currentPath.isEmpty
+            ? file.name
+            : '$currentPath/${file.name}';
+        final parentPath = oldPath.contains('/')
+            ? oldPath.substring(0, oldPath.lastIndexOf('/'))
+            : '';
+        final newPath = parentPath.isEmpty
+            ? newFolderName
+            : '$parentPath/$newFolderName';
 
         // Recursively copy all contents to new folder path
         await _copyFolderRecursively(oldPath, newPath);
@@ -767,10 +893,13 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
 
         // Recursively delete old folder and its contents
         await _deleteFolderRecursively(oldPath);
-
       } else {
-        final oldPath = currentPath.isEmpty ? file.name : '$currentPath/${file.name}';
-        final parentPath = oldPath.contains('/') ? oldPath.substring(0, oldPath.lastIndexOf('/')) : '';
+        final oldPath = currentPath.isEmpty
+            ? file.name
+            : '$currentPath/${file.name}';
+        final parentPath = oldPath.contains('/')
+            ? oldPath.substring(0, oldPath.lastIndexOf('/'))
+            : '';
         final newPath = parentPath.isEmpty ? newName : '$parentPath/$newName';
         await Supabase.instance.client.storage
             .from('timetable')
@@ -778,7 +907,10 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
       }
       await _fetchItems(currentPath);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Renamed successfully!'), backgroundColor: Colors.green),
+        const SnackBar(
+          content: Text('Renamed successfully!'),
+          backgroundColor: Colors.green,
+        ),
       );
     } catch (e) {
       setState(() {
@@ -786,16 +918,21 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
         loading = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to rename: $e'), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text('Failed to rename: $e'),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }
 
   // Recursively copy all files/folders from oldPath to newPath
   Future<void> _copyFolderRecursively(String oldPath, String newPath) async {
-    final contents = await Supabase.instance.client.storage
-        .from('timetable')
-        .list(path: oldPath);
+    final contents = await listAllStorageItems(
+      Supabase.instance.client,
+      'timetable',
+      oldPath,
+    );
     for (final item in contents) {
       final oldItemPath = '$oldPath/${item.name}';
       final newItemPath = '$newPath/${item.name}';
@@ -804,15 +941,21 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
         // DO NOT upload an empty marker file for subfolder (fixes duplicate/copy issue)
       } else {
         // Copy file
-        final fileBytes = await Supabase.instance.client.storage.from('timetable').download(oldItemPath);
+        final fileBytes = await Supabase.instance.client.storage
+            .from('timetable')
+            .download(oldItemPath);
         final tempDir = Directory.systemTemp;
-        final tempFile = await File('${tempDir.path}/temp_rename_file').create();
+        final tempFile = await File(
+          '${tempDir.path}/temp_rename_file',
+        ).create();
         await tempFile.writeAsBytes(fileBytes);
-        await Supabase.instance.client.storage.from('timetable').upload(
-          newItemPath,
-          tempFile,
-          fileOptions: const FileOptions(upsert: true),
-        );
+        await Supabase.instance.client.storage
+            .from('timetable')
+            .upload(
+              newItemPath,
+              tempFile,
+              fileOptions: const FileOptions(upsert: true),
+            );
         await tempFile.delete();
       }
     }
@@ -838,7 +981,10 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
         showFeedbackDialog(context);
       }
     } else if (value == 'log' && isAdmin) {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const ViewLogsScreen()));
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const ViewLogsScreen()),
+      );
     } else if (value == 'message' && isAdmin) {
       showManageMessagesDialog(context);
     } else if (value == 'upload_file') {
@@ -879,23 +1025,9 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                 appBar: AppBar(
                   title: Text(
                     displayPath,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 24,
-                      letterSpacing: 1.1,
-                      shadows: [
-                        Shadow(
-                          color: Colors.black26,
-                          blurRadius: 8,
-                          offset: Offset(1, 2),
-                        ),
-                      ],
-                    ),
+                    style: Theme.of(context).textTheme.titleLarge,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  backgroundColor: Colors.deepPurple,
-                  foregroundColor: Colors.white,
                   leading: currentPath.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Icons.arrow_back),
@@ -907,43 +1039,80 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                   actions: [
                     if (admin && _selectionMode)
                       IconButton(
-                        icon: const Icon(Icons.delete, color: Colors.white),
+                        icon: const Icon(Icons.delete),
+                        color: Theme.of(context).colorScheme.error,
                         tooltip: 'Delete Selected',
                         onPressed: _selectedItems.isEmpty
                             ? null
                             : () async {
-                                final selectedFiles = items.where((item) => _selectedItems.contains(item.name)).toList();
+                                final selectedFiles = items
+                                    .where(
+                                      (item) =>
+                                          _selectedItems.contains(item.name),
+                                    )
+                                    .toList();
                                 final confirm = await showDialog<bool>(
                                   context: context,
                                   builder: (ctx2) => AlertDialog(
                                     title: const Text('Delete Selected'),
-                                    content: Text('Are you sure you want to delete ${selectedFiles.length} selected item(s)?'),
+                                    content: Text(
+                                      'Are you sure you want to delete ${selectedFiles.length} selected item(s)?',
+                                    ),
                                     actions: [
                                       TextButton(
-                                        onPressed: () => Navigator.pop(ctx2, false),
+                                        onPressed: () =>
+                                            Navigator.pop(ctx2, false),
                                         child: const Text('Cancel'),
                                       ),
                                       TextButton(
-                                        onPressed: () => Navigator.pop(ctx2, true),
-                                        child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                                        onPressed: () =>
+                                            Navigator.pop(ctx2, true),
+                                        child: const Text(
+                                          'Delete',
+                                          style: TextStyle(color: Colors.red),
+                                        ),
                                       ),
                                     ],
                                   ),
                                 );
                                 if (confirm == true) {
+                                  var deletedCount = 0;
+                                  Object? firstError;
                                   for (final file in selectedFiles) {
                                     try {
                                       if (_isFolder(file)) {
-                                        final folderPath = currentPath.isEmpty ? file.name : '$currentPath/${file.name}';
-                                        await _deleteFolderRecursively(folderPath);
+                                        final folderPath = currentPath.isEmpty
+                                            ? file.name
+                                            : '$currentPath/${file.name}';
+                                        await _deleteFolderRecursively(
+                                          folderPath,
+                                        );
                                       } else {
-                                        final filePath = currentPath.isEmpty ? file.name : '$currentPath/${file.name}';
-                                        await Supabase.instance.client.storage.from('timetable').remove([filePath]);
+                                        final filePath = currentPath.isEmpty
+                                            ? file.name
+                                            : '$currentPath/${file.name}';
+                                        await Supabase.instance.client.storage
+                                            .from('timetable')
+                                            .remove([filePath]);
                                       }
-                                    } catch (_) {}
+                                      deletedCount++;
+                                    } catch (error) {
+                                      firstError ??= error;
+                                    }
                                   }
+                                  final failedCount =
+                                      selectedFiles.length - deletedCount;
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('Deleted ${selectedFiles.length} item(s)!'), backgroundColor: Colors.green),
+                                    SnackBar(
+                                      content: Text(
+                                        failedCount == 0
+                                            ? 'Deleted $deletedCount item(s)!'
+                                            : 'Deleted $deletedCount item(s); failed to delete $failedCount. $firstError',
+                                      ),
+                                      backgroundColor: failedCount == 0
+                                          ? Colors.green
+                                          : Colors.red,
+                                    ),
                                   );
                                   setState(() {
                                     _selectionMode = false;
@@ -955,14 +1124,18 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                       ),
                     if (!_selectionMode)
                       PopupMenuButton<String>(
-                        icon: const Icon(Icons.more_vert, color: Colors.white),
+                        icon: const Icon(Icons.more_vert),
                         color: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
                         onSelected: (value) {
                           if (value == 'about_us') {
                             Navigator.push(
                               context,
-                              MaterialPageRoute(builder: (_) => const ContactUsScreen()),
+                              MaterialPageRoute(
+                                builder: (_) => const ContactUsScreen(),
+                              ),
                             );
                           } else {
                             _handleMenu(context, value, admin);
@@ -973,7 +1146,10 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                             value: 'feedback',
                             child: Row(
                               children: const [
-                                Icon(Icons.feedback_outlined, color: Color(0xFF1976D2)),
+                                Icon(
+                                  Icons.feedback_outlined,
+                                  color: Color(0xFF1976D2),
+                                ),
                                 SizedBox(width: 10),
                                 Text('Feedback'),
                               ],
@@ -984,7 +1160,10 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                               value: 'log',
                               child: Row(
                                 children: const [
-                                  Icon(Icons.list_alt, color: Color(0xFF1976D2)),
+                                  Icon(
+                                    Icons.list_alt,
+                                    color: Color(0xFF1976D2),
+                                  ),
                                   SizedBox(width: 10),
                                   Text('View Logs'),
                                 ],
@@ -1006,7 +1185,10 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                               value: 'upload_file',
                               child: Row(
                                 children: const [
-                                  Icon(Icons.upload_file, color: Color(0xFF1976D2)),
+                                  Icon(
+                                    Icons.upload_file,
+                                    color: Color(0xFF1976D2),
+                                  ),
                                   SizedBox(width: 10),
                                   Text('Upload File'),
                                 ],
@@ -1017,7 +1199,10 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                               value: 'create_folder',
                               child: Row(
                                 children: const [
-                                  Icon(Icons.create_new_folder, color: Colors.deepPurple),
+                                  Icon(
+                                    Icons.create_new_folder,
+                                    color: Colors.deepPurple,
+                                  ),
                                   SizedBox(width: 10),
                                   Text('Create Folder'),
                                 ],
@@ -1037,7 +1222,10 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                             value: 'about_us',
                             child: Row(
                               children: const [
-                                Icon(Icons.contact_mail, color: Color(0xFF1976D2)),
+                                Icon(
+                                  Icons.contact_mail,
+                                  color: Color(0xFF1976D2),
+                                ),
                                 SizedBox(width: 10),
                                 Text('About Us'),
                               ],
@@ -1048,157 +1236,227 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                   ],
                 ),
                 body: Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Color(0xFF7F7FD5), Color(0xFF86A8E7), Color(0xFF91EAE4)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                  ),
+                  color: appCanvas,
                   child: loading
                       ? const Center(child: CircularProgressIndicator())
                       : error != null
-                          ? Center(child: Text(error!, style: const TextStyle(color: Colors.red)))
-                          : items.isEmpty
-                              ? Center(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: const [
-                                      Icon(Icons.folder_open, color: Colors.white54, size: 64),
-                                      SizedBox(height: 16),
-                                      Text(
-                                        'Nothing to show',
-                                        style: TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w500,
-                                          color: Colors.white70,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              : ListView.builder(
-                                  padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-                                  itemCount: items.length,
-                                  itemBuilder: (context, index) {
-                                    final file = items[index];
-                                    final isFolder = _isFolder(file);
-                                    final selected = _selectedItems.contains(file.name);
-                                    return GestureDetector(
-                                      onLongPress: admin
-                                          ? () async {
-                                              if (_selectionMode) return;
-                                              showModalBottomSheet(
-                                                context: context,
-                                                shape: const RoundedRectangleBorder(
-                                                  borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-                                                ),
-                                                builder: (ctx) => SafeArea(
-                                                  child: Column(
-                                                    mainAxisSize: MainAxisSize.min,
-                                                    children: [
-                                                      ListTile(
-                                                        leading: const Icon(Icons.select_all, color: Colors.deepPurple),
-                                                        title: const Text('Select More'),
-                                                        onTap: () {
-                                                          Navigator.pop(ctx);
-                                                          setState(() {
-                                                            _selectionMode = true;
-                                                            _selectedItems = {file.name};
-                                                          });
-                                                        },
-                                                      ),
-                                                      ListTile(
-                                                        leading: const Icon(Icons.delete, color: Colors.red),
-                                                        title: const Text('Delete'),
-                                                        onTap: () async {
-                                                          Navigator.pop(ctx);
-                                                          await _deleteFileOrFolder(file);
-                                                        },
-                                                      ),
-                                                      ListTile(
-                                                        leading: const Icon(Icons.drive_file_rename_outline, color: Colors.deepPurple),
-                                                        title: const Text('Rename'),
-                                                        onTap: () async {
-                                                          Navigator.pop(ctx);
-                                                          await _showRenameDialog(file);
-                                                        },
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              );
-                                            }
-                                          : null,
-                                      child: Container(
-                                        margin: const EdgeInsets.symmetric(vertical: 10),
-                                        decoration: _cardDecoration(
-                                          color: isFolder ? Colors.deepPurple.withOpacity(0.08) : null,
-                                        ),
-                                        child: ListTile(
-                                          leading: Container(
-                                            decoration: BoxDecoration(
-                                              color: Colors.deepPurple.withOpacity(0.40),
-                                              borderRadius: BorderRadius.circular(12),
-                                            ),
-                                            padding: const EdgeInsets.all(6),
-                                            child: isFolder
-                                                ? const Icon(Icons.folder, color: Colors.white, size: 32)
-                                                : _isImage(file.name)
-                                                    ? const Icon(Icons.image, color: Colors.white, size: 28)
-                                                    : _isPdf(file.name)
-                                                        ? const Icon(Icons.picture_as_pdf, color: Colors.white, size: 28)
-                                                        : _isPptx(file.name)
-                                                            ? const Icon(Icons.slideshow, color: Colors.white, size: 28)
-                                                            : _isDocx(file.name)
-                                                                ? const Icon(Icons.description, color: Colors.white, size: 28)
-                                                                : _isXlsx(file.name)
-                                                                    ? const Icon(Icons.table_chart, color: Colors.white, size: 28)
-                                                                    : _isTxt(file.name)
-                                                                        ? const Icon(Icons.text_snippet, color: Colors.white, size: 28)
-                                                                        : const Icon(Icons.insert_drive_file, color: Colors.white, size: 28),
-                                          ),
-                                          title: Text(
-                                            isFolder ? file.name.replaceAll('_folder', '') : file.name,
-                                            style: TextStyle(
-                                              fontWeight: isFolder ? FontWeight.bold : FontWeight.w600,
-                                              fontSize: isFolder ? 20 : 18,
-                                              color: isFolder ? Colors.white : Colors.deepPurple,
-                                              letterSpacing: 0.2,
-                                            ),
-                                          ),
-                                          onTap: _selectionMode
-                                              ? () {
-                                                  setState(() {
-                                                    if (_selectedItems.contains(file.name)) {
-                                                      _selectedItems.remove(file.name);
-                                                    } else {
-                                                      _selectedItems.add(file.name);
-                                                    }
-                                                  });
-                                                }
-                                              : () => _onTapItem(file),
-                                          trailing: _selectionMode
-                                              ? Checkbox(
-                                                  value: selected,
-                                                  onChanged: (val) {
-                                                    setState(() {
-                                                      if (val == true) {
-                                                        _selectedItems.add(file.name);
-                                                      } else {
-                                                        _selectedItems.remove(file.name);
-                                                      }
-                                                    });
-                                                  },
-                                                )
-                                              : null,
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                          hoverColor: Colors.deepPurple.withOpacity(0.13),
-                                        ),
-                                      ),
-                                    );
-                                  },
+                      ? Center(
+                          child: Text(
+                            error!,
+                            style: const TextStyle(color: Colors.red),
+                          ),
+                        )
+                      : items.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.folder_open,
+                                color: appPrimary.withOpacity(0.55),
+                                size: 56,
+                              ),
+                              SizedBox(height: 16),
+                              Text(
+                                'Nothing to show',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w500,
+                                  color: Color(0xFF526174),
                                 ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 16,
+                            horizontal: 12,
+                          ),
+                          itemCount: items.length,
+                          itemBuilder: (context, index) {
+                            final file = items[index];
+                            final isFolder = _isFolder(file);
+                            final selected = _selectedItems.contains(file.name);
+                            return GestureDetector(
+                              onLongPress: admin
+                                  ? () async {
+                                      if (_selectionMode) return;
+                                      showModalBottomSheet(
+                                        context: context,
+                                        shape: const RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.vertical(
+                                            top: Radius.circular(18),
+                                          ),
+                                        ),
+                                        builder: (ctx) => SafeArea(
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              ListTile(
+                                                leading: const Icon(
+                                                  Icons.select_all,
+                                                  color: Colors.deepPurple,
+                                                ),
+                                                title: const Text(
+                                                  'Select More',
+                                                ),
+                                                onTap: () {
+                                                  Navigator.pop(ctx);
+                                                  setState(() {
+                                                    _selectionMode = true;
+                                                    _selectedItems = {
+                                                      file.name,
+                                                    };
+                                                  });
+                                                },
+                                              ),
+                                              ListTile(
+                                                leading: const Icon(
+                                                  Icons.delete,
+                                                  color: Colors.red,
+                                                ),
+                                                title: const Text('Delete'),
+                                                onTap: () async {
+                                                  Navigator.pop(ctx);
+                                                  await _deleteFileOrFolder(
+                                                    file,
+                                                  );
+                                                },
+                                              ),
+                                              ListTile(
+                                                leading: const Icon(
+                                                  Icons
+                                                      .drive_file_rename_outline,
+                                                  color: Colors.deepPurple,
+                                                ),
+                                                title: const Text('Rename'),
+                                                onTap: () async {
+                                                  Navigator.pop(ctx);
+                                                  await _showRenameDialog(file);
+                                                },
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  : null,
+                              child: Container(
+                                margin: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                decoration: _cardDecoration(
+                                  color: isFolder
+                                      ? appPrimary.withOpacity(0.08)
+                                      : null,
+                                ),
+                                child: ListTile(
+                                  leading: Container(
+                                    decoration: BoxDecoration(
+                                      color: appPrimary.withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    padding: const EdgeInsets.all(6),
+                                    child: isFolder
+                                        ? const Icon(
+                                            Icons.folder,
+                                            color: appPrimary,
+                                            size: 28,
+                                          )
+                                        : _isImage(file.name)
+                                        ? const Icon(
+                                            Icons.image,
+                                            color: appPrimary,
+                                            size: 24,
+                                          )
+                                        : _isPdf(file.name)
+                                        ? const Icon(
+                                            Icons.picture_as_pdf,
+                                            color: appPrimary,
+                                            size: 24,
+                                          )
+                                        : _isPptx(file.name)
+                                        ? const Icon(
+                                            Icons.slideshow,
+                                            color: appPrimary,
+                                            size: 24,
+                                          )
+                                        : _isDocx(file.name)
+                                        ? const Icon(
+                                            Icons.description,
+                                            color: appPrimary,
+                                            size: 24,
+                                          )
+                                        : _isXlsx(file.name)
+                                        ? const Icon(
+                                            Icons.table_chart,
+                                            color: appPrimary,
+                                            size: 24,
+                                          )
+                                        : _isTxt(file.name)
+                                        ? const Icon(
+                                            Icons.text_snippet,
+                                            color: appPrimary,
+                                            size: 24,
+                                          )
+                                        : const Icon(
+                                            Icons.insert_drive_file,
+                                            color: appPrimary,
+                                            size: 24,
+                                          ),
+                                  ),
+                                  title: Text(
+                                    isFolder
+                                        ? file.name.replaceAll('_folder', '')
+                                        : file.name,
+                                    style: TextStyle(
+                                      fontWeight: isFolder
+                                          ? FontWeight.bold
+                                          : FontWeight.w600,
+                                      fontSize: isFolder ? 20 : 18,
+                                      color: const Color(0xFF172B43),
+                                      letterSpacing: 0.2,
+                                    ),
+                                  ),
+                                  onTap: _selectionMode
+                                      ? () {
+                                          setState(() {
+                                            if (_selectedItems.contains(
+                                              file.name,
+                                            )) {
+                                              _selectedItems.remove(file.name);
+                                            } else {
+                                              _selectedItems.add(file.name);
+                                            }
+                                          });
+                                        }
+                                      : () => _onTapItem(file),
+                                  trailing: _selectionMode
+                                      ? Checkbox(
+                                          value: selected,
+                                          onChanged: (val) {
+                                            setState(() {
+                                              if (val == true) {
+                                                _selectedItems.add(file.name);
+                                              } else {
+                                                _selectedItems.remove(
+                                                  file.name,
+                                                );
+                                              }
+                                            });
+                                          },
+                                        )
+                                      : null,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  hoverColor: appPrimary.withOpacity(0.07),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                 ),
               ),
             );

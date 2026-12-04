@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter/services.dart';
 import 'log.dart'; // <-- Add this import
+import 'app_theme.dart';
 
 class ViewLogsScreen extends StatefulWidget {
   const ViewLogsScreen({Key? key}) : super(key: key);
@@ -130,22 +131,36 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
     return users.toList();
   }
 
-  void _showUniqueUsersDialog(List<String> emails, {String title = 'User Emails'}) {
+  void _showUniqueUsersDialog(
+    List<String> emails, {
+    String title = 'User Emails',
+  }) {
     final sortedEmails = List<String>.from(emails)..sort();
-    logUserEvent('Viewed $title Dialog', details: 'Count: ${sortedEmails.length}');
+    logUserEvent(
+      'Viewed $title Dialog',
+      details: 'Count: ${sortedEmails.length}',
+    );
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        titlePadding: const EdgeInsets.only(left: 24, right: 8, top: 22, bottom: 0),
+        titlePadding: const EdgeInsets.only(
+          left: 24,
+          right: 8,
+          top: 22,
+          bottom: 0,
+        ),
         title: Row(
           children: [
-            const Icon(Icons.people, color: Color(0xFF1976D2)),
+            const Icon(Icons.people, color: appPrimary),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 '$title (${sortedEmails.length})',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 19),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 19,
+                ),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -158,7 +173,10 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
               ? const Padding(
                   padding: EdgeInsets.symmetric(vertical: 24),
                   child: Center(
-                    child: Text('No users found.', style: TextStyle(color: Colors.grey, fontSize: 16)),
+                    child: Text(
+                      'No users found.',
+                      style: TextStyle(color: Colors.grey, fontSize: 16),
+                    ),
                   ),
                 )
               : Scrollbar(
@@ -170,25 +188,37 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (context, i) => Container(
                       decoration: BoxDecoration(
-                        color: Colors.blue.shade50,
+                        color: appCanvas,
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: Colors.blue.shade100, width: 1),
+                        border: Border.all(color: appBorder),
                       ),
-                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 14),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 8,
+                        horizontal: 14,
+                      ),
                       child: Row(
                         children: [
                           CircleAvatar(
-                            backgroundColor: Colors.teal.shade200,
+                            backgroundColor: appSecondary,
                             child: Text(
-                              sortedEmails[i].isNotEmpty ? sortedEmails[i][0].toUpperCase() : '?',
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                              sortedEmails[i].isNotEmpty
+                                  ? sortedEmails[i][0].toUpperCase()
+                                  : '?',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               sortedEmails[i],
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: Colors.black87),
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF172B43),
+                              ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -202,7 +232,10 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Close', style: TextStyle(fontWeight: FontWeight.w600)),
+            child: const Text(
+              'Close',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
@@ -260,13 +293,18 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
           children: [
             Icon(
               _selectedLogType == LogType.login ? Icons.event_note : Icons.edit,
-              color: _selectedLogType == LogType.login ? Colors.teal : Colors.deepPurple,
+              color: _selectedLogType == LogType.login
+                  ? appPrimary
+                  : appSecondary,
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 log['Event'] ?? 'Log Detail',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -276,15 +314,27 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('User: ${log['Email'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w500)),
+              Text(
+                'User: ${log['Email'] ?? ''}',
+                style: const TextStyle(fontWeight: FontWeight.w500),
+              ),
               const SizedBox(height: 8),
               if (log['Details'] != null)
-                Text('Details: ${log['Details']}', style: const TextStyle(fontSize: 15)),
+                Text(
+                  'Details: ${log['Details']}',
+                  style: const TextStyle(fontSize: 15),
+                ),
               const SizedBox(height: 8),
-              Text('Time: ${_formatDateTime(log['Time'])}', style: const TextStyle(color: Colors.grey)),
+              Text(
+                'Time: ${_formatDateTime(log['Time'])}',
+                style: const TextStyle(color: Colors.grey),
+              ),
               const SizedBox(height: 8),
               if (log['id'] != null)
-                Text('Log ID: ${log['id']}', style: const TextStyle(fontSize: 13, color: Colors.grey)),
+                Text(
+                  'Log ID: ${log['id']}',
+                  style: const TextStyle(fontSize: 13, color: Colors.grey),
+                ),
               // Add more fields if needed
             ],
           ),
@@ -292,7 +342,10 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Close', style: TextStyle(fontWeight: FontWeight.w600)),
+            child: const Text(
+              'Close',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
@@ -303,13 +356,10 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('User Logs', style: TextStyle(color: Colors.white)),
-        backgroundColor: Colors.deepPurple,
-        iconTheme: const IconThemeData(color: Colors.white),
-        elevation: 4,
+        title: const Text('User Logs'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.white),
+            icon: const Icon(Icons.refresh),
             tooltip: "Refresh",
             onPressed: () {
               setState(() {
@@ -319,14 +369,16 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
           ),
           if (isAdmin)
             IconButton(
-              icon: const Icon(Icons.delete_forever, color: Colors.white),
+              icon: const Icon(Icons.delete_forever),
               tooltip: "Delete All Logs",
               onPressed: () async {
                 final confirm = await showDialog<bool>(
                   context: context,
                   builder: (context) => AlertDialog(
                     title: const Text('Delete All Logs'),
-                    content: const Text('Are you sure you want to delete ALL logs of this type? This action cannot be undone.'),
+                    content: const Text(
+                      'Are you sure you want to delete ALL logs of this type? This action cannot be undone.',
+                    ),
                     actions: [
                       TextButton(
                         onPressed: () => Navigator.pop(context, false),
@@ -334,7 +386,10 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                       ),
                       TextButton(
                         onPressed: () => Navigator.pop(context, true),
-                        child: const Text('Delete All', style: TextStyle(color: Colors.red)),
+                        child: const Text(
+                          'Delete All',
+                          style: TextStyle(color: Colors.red),
+                        ),
                       ),
                     ],
                   ),
@@ -347,13 +402,7 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
         ],
       ),
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF7F7FD5), Color(0xFF86A8E7), Color(0xFF91EAE4)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
+        color: appCanvas,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
           child: Column(
@@ -368,12 +417,29 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                       icon: const Icon(Icons.login),
                       label: const Text('Login Log'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _selectedLogType == LogType.login ? Colors.deepPurple : Colors.grey[200],
-                        foregroundColor: _selectedLogType == LogType.login ? Colors.white : Colors.black87,
-                        elevation: _selectedLogType == LogType.login ? 2 : 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                        textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        backgroundColor: _selectedLogType == LogType.login
+                            ? appPrimary
+                            : Colors.white,
+                        foregroundColor: _selectedLogType == LogType.login
+                            ? Colors.white
+                            : appPrimary,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(
+                            color: _selectedLogType == LogType.login
+                                ? appPrimary
+                                : appBorder,
+                          ),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 12,
+                        ),
+                        textStyle: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
                       ),
                       onPressed: () => _switchLogType(LogType.login),
                     ),
@@ -382,12 +448,29 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                       icon: const Icon(Icons.edit_note),
                       label: const Text('Edit Log'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _selectedLogType == LogType.edit ? Colors.deepPurple : Colors.grey[200],
-                        foregroundColor: _selectedLogType == LogType.edit ? Colors.white : Colors.black87,
-                        elevation: _selectedLogType == LogType.edit ? 2 : 0,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                        textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                        backgroundColor: _selectedLogType == LogType.edit
+                            ? appPrimary
+                            : Colors.white,
+                        foregroundColor: _selectedLogType == LogType.edit
+                            ? Colors.white
+                            : appPrimary,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(
+                            color: _selectedLogType == LogType.edit
+                                ? appPrimary
+                                : appBorder,
+                          ),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 12,
+                        ),
+                        textStyle: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
                       ),
                       onPressed: () => _switchLogType(LogType.edit),
                     ),
@@ -410,20 +493,43 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                         return Row(
                           children: [
                             Card(
-                              color: Colors.teal,
-                              elevation: 4,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                              color: appSecondary,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 10,
+                                ),
                                 child: Row(
                                   children: [
-                                    const Icon(Icons.today, color: Colors.white, size: 22),
+                                    const Icon(
+                                      Icons.today,
+                                      color: Colors.white,
+                                      size: 22,
+                                    ),
                                     const SizedBox(width: 8),
                                     Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        const Text('Today Log', style: TextStyle(fontSize: 13, color: Colors.white)),
-                                        Text('$todayLogCount', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white)),
+                                        const Text(
+                                          'Today Log',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                        Text(
+                                          '$todayLogCount',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 18,
+                                            color: Colors.white,
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ],
@@ -432,20 +538,43 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                             ),
                             const SizedBox(width: 14),
                             Card(
-                              color: Colors.blue,
-                              elevation: 4,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                              color: appPrimary,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                  vertical: 10,
+                                ),
                                 child: Row(
                                   children: [
-                                    const Icon(Icons.list, color: Colors.white, size: 22),
+                                    const Icon(
+                                      Icons.list,
+                                      color: Colors.white,
+                                      size: 22,
+                                    ),
                                     const SizedBox(width: 8),
                                     Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        const Text('Total Log', style: TextStyle(fontSize: 13, color: Colors.white)),
-                                        Text('$totalLogCount', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white)),
+                                        const Text(
+                                          'Total Log',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                        Text(
+                                          '$totalLogCount',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 18,
+                                            color: Colors.white,
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ],
@@ -477,19 +606,26 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                               label: Row(
                                 children: [
                                   Icon(
-                                    _selectedLogType == LogType.login ? Icons.list_alt : Icons.edit_note,
+                                    _selectedLogType == LogType.login
+                                        ? Icons.list_alt
+                                        : Icons.edit_note,
                                     size: 18,
-                                    color: Colors.deepPurple,
+                                    color: appPrimary,
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
                                     '${_selectedLogType == LogType.login ? "Logs" : "Edits"}: ${logs.length}',
-                                    style: const TextStyle(fontWeight: FontWeight.bold),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ],
                               ),
-                              backgroundColor: Colors.deepPurple.shade50,
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              backgroundColor: appPrimary.withOpacity(0.08),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
                             ),
                             const SizedBox(width: 10),
                             Tooltip(
@@ -500,16 +636,37 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                                   title: "Today Users",
                                 ),
                                 child: Chip(
-                                  avatar: const Icon(Icons.today, color: Colors.white, size: 20),
+                                  avatar: const Icon(
+                                    Icons.today,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
                                   label: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      const Text('Today Users', style: TextStyle(fontSize: 12, color: Colors.white)),
-                                      Text('$uniqueUserCount', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white)),
+                                      const Text(
+                                        'Today Users',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      Text(
+                                        '$uniqueUserCount',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 16,
+                                          color: Colors.white,
+                                        ),
+                                      ),
                                     ],
                                   ),
-                                  backgroundColor: Colors.teal,
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  backgroundColor: appSecondary,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
                                   labelPadding: const EdgeInsets.only(left: 2),
                                 ),
                               ),
@@ -523,16 +680,37 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                                   title: "Total Users",
                                 ),
                                 child: Chip(
-                                  avatar: const Icon(Icons.people, color: Colors.white, size: 20),
+                                  avatar: const Icon(
+                                    Icons.people,
+                                    color: Colors.white,
+                                    size: 20,
+                                  ),
                                   label: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      const Text('Total Users', style: TextStyle(fontSize: 12, color: Colors.white)),
-                                      Text('$totalUserCount', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white)),
+                                      const Text(
+                                        'Total Users',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                      Text(
+                                        '$totalUserCount',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 16,
+                                          color: Colors.white,
+                                        ),
+                                      ),
                                     ],
                                   ),
-                                  backgroundColor: Colors.deepPurple,
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  backgroundColor: appPrimary,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
                                   labelPadding: const EdgeInsets.only(left: 2),
                                 ),
                               ),
@@ -546,30 +724,13 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
               ),
               const SizedBox(height: 14),
               // --- Search bar ---
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.blue.withOpacity(0.08),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+              TextField(
+                controller: _searchController,
+                decoration: InputDecoration(
+                  hintText: 'Search logs...',
+                  prefixIcon: const Icon(Icons.search),
                 ),
-                child: TextField(
-                  controller: _searchController,
-                  decoration: InputDecoration(
-                    hintText: 'Search logs...',
-                    prefixIcon: const Icon(Icons.search),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
-                    filled: true,
-                    fillColor: Colors.white,
-                  ),
-                  onChanged: (v) => setState(() => _searchQuery = v),
-                ),
+                onChanged: (v) => setState(() => _searchQuery = v),
               ),
               const SizedBox(height: 10),
               // --- Logs list ---
@@ -586,9 +747,19 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: const [
-                            Icon(Icons.event_busy, color: Colors.grey, size: 48),
+                            Icon(
+                              Icons.event_busy,
+                              color: appSecondary,
+                              size: 48,
+                            ),
                             SizedBox(height: 8),
-                            Text('No logs found.', style: TextStyle(fontSize: 18, color: Colors.grey)),
+                            Text(
+                              'No logs found.',
+                              style: TextStyle(
+                                fontSize: 18,
+                                color: Color(0xFF526174),
+                              ),
+                            ),
                           ],
                         ),
                       );
@@ -600,33 +771,27 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                       itemBuilder: (context, i) {
                         final log = logs[i];
                         Widget card = Card(
-                          elevation: 7,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          color: Colors.white,
                           child: Padding(
                             padding: const EdgeInsets.all(12.0),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 CircleAvatar(
-                                  backgroundColor: _selectedLogType == LogType.login
-                                      ? Colors.teal.shade100
-                                      : Colors.deepPurple.shade100,
+                                  backgroundColor: appPrimary.withOpacity(0.08),
                                   child: Icon(
                                     _selectedLogType == LogType.login
                                         ? Icons.event_note
                                         : Icons.edit,
                                     color: _selectedLogType == LogType.login
-                                        ? Colors.teal
-                                        : Colors.deepPurple,
+                                        ? appPrimary
+                                        : appSecondary,
                                   ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       /// Event title
                                       Text(
@@ -646,7 +811,9 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                                         children: [
                                           const Text(
                                             'User: ',
-                                            style: TextStyle(color: Colors.black87),
+                                            style: TextStyle(
+                                              color: Colors.black87,
+                                            ),
                                           ),
                                           Flexible(
                                             child: Text(
@@ -664,7 +831,9 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                                       /// Details row
                                       if (log['Details'] != null)
                                         Padding(
-                                          padding: const EdgeInsets.only(top: 2.0),
+                                          padding: const EdgeInsets.only(
+                                            top: 2.0,
+                                          ),
                                           child: Text(
                                             'Details: ${log['Details']}',
                                             style: const TextStyle(
@@ -679,11 +848,16 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
 
                                       /// Time row
                                       Padding(
-                                        padding: const EdgeInsets.only(top: 2.0),
+                                        padding: const EdgeInsets.only(
+                                          top: 2.0,
+                                        ),
                                         child: Row(
                                           children: [
-                                            const Icon(Icons.access_time,
-                                                size: 15, color: Colors.grey),
+                                            const Icon(
+                                              Icons.access_time,
+                                              size: 15,
+                                              color: Colors.grey,
+                                            ),
                                             const SizedBox(width: 4),
                                             Flexible(
                                               child: Text(
@@ -706,7 +880,10 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                                 /// Delete button (admin only)
                                 if (isAdmin)
                                   IconButton(
-                                    icon: const Icon(Icons.delete, color: Colors.red),
+                                    icon: const Icon(
+                                      Icons.delete,
+                                      color: Colors.red,
+                                    ),
                                     tooltip: 'Delete Log',
                                     onPressed: () async {
                                       final confirm = await showDialog<bool>(
@@ -714,7 +891,8 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                                         builder: (context) => AlertDialog(
                                           title: const Text('Delete Log'),
                                           content: const Text(
-                                              'Are you sure you want to delete this log?'),
+                                            'Are you sure you want to delete this log?',
+                                          ),
                                           actions: [
                                             TextButton(
                                               onPressed: () =>
@@ -726,7 +904,9 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                                                   Navigator.pop(context, true),
                                               child: const Text(
                                                 'Delete',
-                                                style: TextStyle(color: Colors.red),
+                                                style: TextStyle(
+                                                  color: Colors.red,
+                                                ),
                                               ),
                                             ),
                                           ],
@@ -753,9 +933,6 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                         return card;
                       },
                     );
-
-
-
                   },
                 ),
               ),

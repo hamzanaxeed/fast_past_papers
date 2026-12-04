@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'app_theme.dart';
 import 'package:path_provider/path_provider.dart';
 import 'dart:io';
 import 'package:http/http.dart' as http;
@@ -12,7 +14,8 @@ class OtherViewer extends StatefulWidget {
   final String url;
   final String name;
 
-  const OtherViewer({Key? key, required this.url, required this.name}) : super(key: key);
+  const OtherViewer({Key? key, required this.url, required this.name})
+    : super(key: key);
 
   @override
   State<OtherViewer> createState() => _OtherViewerState();
@@ -26,6 +29,7 @@ class _OtherViewerState extends State<OtherViewer> {
   bool _webViewError = false;
   bool _webViewReady = false;
   bool _webViewLoading = false; // Add this
+  Timer? _webViewLoadingTimeout;
   late final WebViewController _webViewController;
 
   String? _textPreview;
@@ -79,30 +83,43 @@ class _OtherViewerState extends State<OtherViewer> {
     // No need to load anything for images
     if (isSupportedForDocsViewer && isHttps) {
       final fileUrl = Uri.encodeComponent(widget.url);
-      final viewerUrl = 'https://docs.google.com/gview?embedded=true&url=$fileUrl';
+      final viewerUrl =
+          'https://docs.google.com/gview?embedded=true&url=$fileUrl';
       _webViewLoading = true;
       _webViewController = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..setNavigationDelegate(NavigationDelegate(
-          onPageStarted: (_) {
-            setState(() {
-              _webViewLoading = true;
-            });
-          },
-          onPageFinished: (_) {
-            setState(() {
-              _webViewReady = true;
-              _webViewLoading = false;
-            });
-          },
-          onWebResourceError: (error) {
-            setState(() {
-              _webViewError = true;
-              _webViewLoading = false;
-            });
-          },
-        ))
+        ..setNavigationDelegate(
+          NavigationDelegate(
+            onPageStarted: (_) {
+              setState(() {
+                _webViewLoading = true;
+              });
+            },
+            onPageFinished: (_) {
+              _webViewLoadingTimeout?.cancel();
+              setState(() {
+                _webViewReady = true;
+                _webViewLoading = false;
+                _webViewError = false;
+              });
+            },
+            onWebResourceError: (error) {
+              _webViewLoadingTimeout?.cancel();
+              setState(() {
+                _webViewError = true;
+                _webViewLoading = false;
+              });
+            },
+          ),
+        )
         ..loadRequest(Uri.parse(viewerUrl));
+      _webViewLoadingTimeout = Timer(const Duration(seconds: 20), () {
+        if (!mounted || !_webViewLoading) return;
+        setState(() {
+          _webViewError = true;
+          _webViewLoading = false;
+        });
+      });
       // Always show WebView for supported types
       _webViewReady = false;
     } else if (isSupportedForTextPreview) {
@@ -121,7 +138,8 @@ class _OtherViewerState extends State<OtherViewer> {
       if (response.statusCode == 200) {
         // Limit preview to first 100 KB for performance
         final text = response.body.length > 100000
-            ? response.body.substring(0, 100000) + '\n\n--- Preview truncated ---'
+            ? response.body.substring(0, 100000) +
+                  '\n\n--- Preview truncated ---'
             : response.body;
         setState(() {
           _textPreview = text;
@@ -137,7 +155,8 @@ class _OtherViewerState extends State<OtherViewer> {
       setState(() {
         if (e.toString().contains('SocketException') ||
             e.toString().toLowerCase().contains('network')) {
-          _textError = 'Network error: Please check your internet connection and try again.';
+          _textError =
+              'Network error: Please check your internet connection and try again.';
         } else {
           _textError = 'Error loading preview.';
         }
@@ -159,7 +178,9 @@ class _OtherViewerState extends State<OtherViewer> {
       final response = await request.send();
 
       if (response.statusCode != 200) {
-        throw Exception('Download failed: Server responded with status ${response.statusCode}. Please check your internet connection or try again later.');
+        throw Exception(
+          'Download failed: Server responded with status ${response.statusCode}. Please check your internet connection or try again later.',
+        );
       }
 
       Directory? saveDir;
@@ -176,7 +197,8 @@ class _OtherViewerState extends State<OtherViewer> {
         saveDir = await getDownloadsDirectory();
       }
 
-      if (saveDir == null) throw Exception('Download failed: Unable to access device storage.');
+      if (saveDir == null)
+        throw Exception('Download failed: Unable to access device storage.');
 
       await saveDir.create(recursive: true);
       final savePath = '${saveDir.path}/${widget.name}';
@@ -211,7 +233,9 @@ class _OtherViewerState extends State<OtherViewer> {
           ),
           backgroundColor: Colors.green,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       );
 
@@ -221,16 +245,21 @@ class _OtherViewerState extends State<OtherViewer> {
         // Handle permission denied error
         String userError;
         final errStr = e.toString().toLowerCase();
-        if (errStr.contains('os error') && errStr.contains('permission denied')) {
-          userError = 'Permission denied: Please allow storage access in your device settings and try again.';
+        if (errStr.contains('os error') &&
+            errStr.contains('permission denied')) {
+          userError =
+              'Permission denied: Please allow storage access in your device settings and try again.';
         } else if (errStr.contains('socketexception') ||
             errStr.contains('network') ||
             errStr.contains('connection')) {
-          userError = 'Network error: Please check your internet connection and try again.';
+          userError =
+              'Network error: Please check your internet connection and try again.';
         } else if (e is SocketException) {
-          userError = 'Download failed: No internet connection. Please check your network and try again.';
+          userError =
+              'Download failed: No internet connection. Please check your network and try again.';
         } else if (errStr.contains('storage')) {
-          userError = 'Download failed: Unable to access device storage. Please check permissions.';
+          userError =
+              'Download failed: Unable to access device storage. Please check permissions.';
         } else {
           userError = 'Download failed. Please try again.';
         }
@@ -248,7 +277,9 @@ class _OtherViewerState extends State<OtherViewer> {
           ),
           backgroundColor: Colors.red,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       );
     } finally {
@@ -264,9 +295,18 @@ class _OtherViewerState extends State<OtherViewer> {
       await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open in external viewer'), backgroundColor: Colors.red),
+        const SnackBar(
+          content: Text('Could not open in external viewer'),
+          backgroundColor: Colors.red,
+        ),
       );
     }
+  }
+
+  @override
+  void dispose() {
+    _webViewLoadingTimeout?.cancel();
+    super.dispose();
   }
 
   @override
@@ -280,13 +320,18 @@ class _OtherViewerState extends State<OtherViewer> {
     if (isSupportedForDocsViewer && isHttps) {
       return Scaffold(
         appBar: AppBar(
-          title: Text(widget.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+          title: Text(
+            widget.name,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
           elevation: 2,
         ),
         body: Stack(
           children: [
             AnimatedOpacity(
-              opacity: (_webViewReady && !_webViewLoading && !_webViewError) ? 1 : 0,
+              opacity: (_webViewReady && !_webViewLoading && !_webViewError)
+                  ? 1
+                  : 0,
               duration: const Duration(milliseconds: 250),
               child: _webViewError
                   ? const SizedBox.shrink()
@@ -301,10 +346,14 @@ class _OtherViewerState extends State<OtherViewer> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.error_outline, color: Colors.red, size: 48),
+                      const Icon(
+                        Icons.error_outline,
+                        color: Colors.red,
+                        size: 48,
+                      ),
                       const SizedBox(height: 16),
                       const Text(
-                        'Unable to preview file.',
+                        'Unable to preview this file. Try downloading it instead.',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 16, color: Colors.black54),
                       ),
@@ -327,14 +376,18 @@ class _OtherViewerState extends State<OtherViewer> {
                         children: [
                           Text(
                             'Downloading... ${(_downloadProgress * 100).toStringAsFixed(0)}%',
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.blue),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: appPrimary,
+                            ),
                           ),
                           const SizedBox(height: 8),
                           LinearProgressIndicator(
                             value: _downloadProgress,
                             minHeight: 8,
-                            backgroundColor: Colors.blue.shade100,
-                            color: Colors.blue,
+                            backgroundColor: appPrimary.withOpacity(0.12),
+                            color: appPrimary,
                             borderRadius: BorderRadius.circular(8),
                           ),
                         ],
@@ -345,7 +398,10 @@ class _OtherViewerState extends State<OtherViewer> {
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
                         'Saved to: $_downloadPath',
-                        style: const TextStyle(fontSize: 14, color: Colors.green),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Colors.green,
+                        ),
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -370,7 +426,10 @@ class _OtherViewerState extends State<OtherViewer> {
     if (isSupportedForTextPreview) {
       return Scaffold(
         appBar: AppBar(
-          title: Text(widget.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+          title: Text(
+            widget.name,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
           elevation: 2,
           actions: [
             if (_textPreview != null)
@@ -380,7 +439,10 @@ class _OtherViewerState extends State<OtherViewer> {
                 onPressed: () {
                   Clipboard.setData(ClipboardData(text: _textPreview!));
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Copied to clipboard'), backgroundColor: Colors.green),
+                    const SnackBar(
+                      content: Text('Copied to clipboard'),
+                      backgroundColor: Colors.green,
+                    ),
                   );
                 },
               ),
@@ -394,7 +456,10 @@ class _OtherViewerState extends State<OtherViewer> {
         body: Stack(
           children: [
             AnimatedOpacity(
-              opacity: (_textPreview != null && !_textLoading && _textError == null) ? 1 : 0,
+              opacity:
+                  (_textPreview != null && !_textLoading && _textError == null)
+                  ? 1
+                  : 0,
               duration: const Duration(milliseconds: 250),
               child: _textPreview != null
                   ? Scrollbar(
@@ -402,16 +467,23 @@ class _OtherViewerState extends State<OtherViewer> {
                         padding: const EdgeInsets.all(16),
                         child: SelectableText(
                           _textPreview!,
-                          style: const TextStyle(fontSize: 15, fontFamily: 'monospace'),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontFamily: 'monospace',
+                          ),
                         ),
                       ),
                     )
                   : const SizedBox.shrink(),
             ),
-            if (_textLoading)
-              const Center(child: CircularProgressIndicator()),
+            if (_textLoading) const Center(child: CircularProgressIndicator()),
             if (_textError != null)
-              Center(child: Text(_textError!, style: const TextStyle(color: Colors.red))),
+              Center(
+                child: Text(
+                  _textError!,
+                  style: const TextStyle(color: Colors.red),
+                ),
+              ),
           ],
         ),
       );
@@ -421,7 +493,10 @@ class _OtherViewerState extends State<OtherViewer> {
     if (isArchiveFile) {
       return Scaffold(
         appBar: AppBar(
-          title: Text(widget.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+          title: Text(
+            widget.name,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
           elevation: 2,
         ),
         body: Center(
@@ -440,17 +515,31 @@ class _OtherViewerState extends State<OtherViewer> {
                 const SizedBox(height: 24),
                 ElevatedButton.icon(
                   icon: _downloading
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
                       : const Icon(Icons.download_rounded),
-                  label: Text(_downloading
-                      ? 'Downloading... ${(_downloadProgress * 100).toStringAsFixed(0)}%'
-                      : 'Download & Open'),
+                  label: Text(
+                    _downloading
+                        ? 'Downloading... ${(_downloadProgress * 100).toStringAsFixed(0)}%'
+                        : 'Download & Open',
+                  ),
                   onPressed: _downloading ? null : _downloadAndOpenFile,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.orange,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 24),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 14,
+                      horizontal: 24,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
                 ),
                 if (_downloading)
@@ -492,26 +581,25 @@ class _OtherViewerState extends State<OtherViewer> {
     // Fallback for unsupported formats
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: const Color(0xFF1976D2),
-        iconTheme: const IconThemeData(color: Colors.white),
+        title: Text(
+          widget.name,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
         elevation: 2,
       ),
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFE3F2FD), Color(0xFFF7FAF9)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
+        color: appCanvas,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.file_present_rounded, size: 64, color: Colors.blue),
+                const Icon(
+                  Icons.file_present_rounded,
+                  size: 56,
+                  color: appPrimary,
+                ),
                 const SizedBox(height: 20),
                 Text(
                   'Preview not supported inside app.\nYou can download and open with an appropriate app.',
@@ -521,17 +609,26 @@ class _OtherViewerState extends State<OtherViewer> {
                 const SizedBox(height: 24),
                 ElevatedButton.icon(
                   icon: _downloading
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
                       : const Icon(Icons.download_rounded),
-                  label: Text(_downloading
-                      ? 'Downloading... ${(_downloadProgress * 100).toStringAsFixed(0)}%'
-                      : 'Download & Open'),
+                  label: Text(
+                    _downloading
+                        ? 'Downloading... ${(_downloadProgress * 100).toStringAsFixed(0)}%'
+                        : 'Download & Open',
+                  ),
                   onPressed: _downloading ? null : _downloadAndOpenFile,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1976D2),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 24),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 20,
+                    ),
                   ),
                 ),
                 if (_downloading)
@@ -540,8 +637,8 @@ class _OtherViewerState extends State<OtherViewer> {
                     child: LinearProgressIndicator(
                       value: _downloadProgress,
                       minHeight: 8,
-                      backgroundColor: Colors.blue.shade100,
-                      color: Colors.blue,
+                      backgroundColor: appPrimary.withOpacity(0.12),
+                      color: appPrimary,
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
@@ -567,7 +664,7 @@ class _OtherViewerState extends State<OtherViewer> {
             ),
           ),
         ),
-      ));
-    }
+      ),
+    );
   }
-
+}

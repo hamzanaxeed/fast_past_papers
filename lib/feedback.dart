@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:intl/intl.dart';
 import 'log.dart';
+import 'app_theme.dart';
 
 void showFeedbackDialog(BuildContext context) {
   final controller = TextEditingController();
@@ -22,10 +23,10 @@ void showFeedbackDialog(BuildContext context) {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.feedback, color: Colors.deepPurple, size: 48),
+            Icon(Icons.feedback_outlined, color: appPrimary, size: 40),
             const SizedBox(height: 12),
             Text('We value your feedback!',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.deepPurple, letterSpacing: 0.5),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: appPrimary),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -51,10 +52,10 @@ void showFeedbackDialog(BuildContext context) {
               children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    icon: const Icon(Icons.close, color: Colors.deepPurple),
-                    label: const Text('Cancel', style: TextStyle(color: Colors.deepPurple)),
+                    icon: const Icon(Icons.close, color: appPrimary),
+                    label: const Text('Cancel', style: TextStyle(color: appPrimary)),
                     style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: Colors.deepPurple, width: 1.5),
+                      side: const BorderSide(color: appBorder),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
@@ -71,7 +72,7 @@ void showFeedbackDialog(BuildContext context) {
                     icon: const Icon(Icons.send, color: Colors.white),
                     label: const Text('Submit', style: TextStyle(color: Colors.white)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.deepPurple,
+                      backgroundColor: appPrimary,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -320,7 +321,7 @@ class _AdminFeedbackSheetState extends State<_AdminFeedbackSheet> {
               icon: const Icon(Icons.done, size: 18),
               label: const Text('Mark as read'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1976D2),
+                backgroundColor: appPrimary,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
@@ -391,7 +392,7 @@ class _AdminFeedbackSheetState extends State<_AdminFeedbackSheet> {
               const SizedBox(height: 16),
               const Text(
                 'User Feedbacks',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.deepPurple),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: appPrimary),
               ),
               const SizedBox(height: 8),
               Padding(
@@ -406,7 +407,7 @@ class _AdminFeedbackSheetState extends State<_AdminFeedbackSheet> {
                       onSelected: (selected) {
                         if (showRead) setState(() => showRead = false);
                       },
-                      selectedColor: Colors.deepPurple,
+                      selectedColor: appPrimary,
                       labelStyle: TextStyle(color: !showRead ? Colors.white : Colors.black),
                     ),
                     const SizedBox(width: 8),
@@ -416,7 +417,7 @@ class _AdminFeedbackSheetState extends State<_AdminFeedbackSheet> {
                       onSelected: (selected) {
                         if (!showRead) setState(() => showRead = true);
                       },
-                      selectedColor: Colors.deepPurple,
+                      selectedColor: appPrimary,
                       labelStyle: TextStyle(color: showRead ? Colors.white : Colors.black),
                     ),
                   ],

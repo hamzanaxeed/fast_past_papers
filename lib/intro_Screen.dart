@@ -109,73 +109,58 @@ class _into_ScreenState extends State<into_Screen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text("About Fast Past Papers"),
-        backgroundColor: Colors.deepPurple,
-        foregroundColor: Colors.white,
-        elevation: 4,
       ),
       body: AnimatedOpacity(
         opacity: 1,
         duration: const Duration(milliseconds: 400),
         child: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFF7F7FD5), Color(0xFF86A8E7), Color(0xFF91EAE4)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
+          color: Theme.of(context).scaffoldBackgroundColor,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20.0),
+            padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  "📘 Fast Past Papers",
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.deepPurple,
-                    letterSpacing: 0.5,
-                  ),
+                  "Fast Past Papers",
+                  style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 10),
-                const Text(
-                  "📚 Fast Past Papers\n"
+                Text(
+                  "Fast Past Papers\n"
                       "A smart and organized app that contains all past paper questions arranged topic-wise, removing the hassle of searching through entire papers.\n\n"
 
-                      "🗂 Organized by Year\n"
+                      "Organized by Year\n"
                       "Questions are sorted in descending order by year, making it easier to focus on recent content first.\n\n"
 
-                      "📥 Offline Access\n"
+                      "Offline Access\n"
                       "You can download past papers for offline use for easy access anytime.\n\n"
 
-                      "🗓 Timetable Feature\n"
+                      "Timetable Feature\n"
                       "View your timetable directly in the app and download it for offline reference.\n\n"
 
-                      "📊 CGPA/SGPA Calculator\n"
+                      "CGPA/SGPA Calculator\n"
                       "Easily calculate your CGPA/SGPA and set a target CGPA/SGPA to help you plan your studies more effectively.\n\n"
 
-                      "💬 Feedback & Contributions\n"
+                      "Feedback & Contributions\n"
                       "If you want to contribute or have any queries, you can easily send feedback from within the app.\n\n"
 
-                      "👤 Account Features\n"
+                      "Account Features\n"
                       "By creating an account, you can contribute solutions, add questions, or submit feedback. Guest users can view content but cannot contribute or send feedback.\n\n"
 
-                      "📝 Become an Editor\n"
+                      "Become an Editor\n"
                       "If you're interested, you can also apply to become an editor and help manage or verify content.\n",
-                  style: TextStyle(fontSize: 16, height: 1.5),
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.55),
                 ),
 
                 const SizedBox(height: 10),
                 SelectableText.rich(
                   TextSpan(
                     children: [
-                      const TextSpan(
+                      TextSpan(
                         text: "If you want any detail information about the app, you can contact us via email at ",
-                        style: TextStyle(fontSize: 16, height: 1.5, color: Colors.black),
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.55),
                       ),
                       WidgetSpan(
                         alignment: PlaceholderAlignment.middle,
@@ -191,13 +176,13 @@ class _into_ScreenState extends State<into_Screen> {
                           ),
                         ),
                       ),
-                      const TextSpan(
+                      TextSpan(
                         text: ".\n",
-                        style: TextStyle(fontSize: 16, height: 1.5, color: Colors.black),
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.55),
                       ),
-                      const TextSpan(
+                      TextSpan(
                         text: "LinkedIn: ",
-                        style: TextStyle(fontSize: 16, height: 1.5, color: Colors.black),
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.55),
                       ),
                       WidgetSpan(
                         alignment: PlaceholderAlignment.middle,
@@ -254,14 +239,7 @@ class _into_ScreenState extends State<into_Screen> {
                       );
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.deepPurple,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 18),
-                      elevation: 4,
+                      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
                     ),
                     child: const Text("Continue to Login"),
                   ),
@@ -279,14 +257,8 @@ class _into_ScreenState extends State<into_Screen> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.deepPurpleAccent,
-            blurRadius: 12,
-            offset: Offset(0, 6),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE1E6ED)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -296,7 +268,7 @@ class _into_ScreenState extends State<into_Screen> {
             style: const TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.bold,
-              color: Colors.deepPurple,
+              color: const Color(0xFF285A8E),
               letterSpacing: 0.2,
             ),
           ),

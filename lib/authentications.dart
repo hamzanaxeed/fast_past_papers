@@ -6,6 +6,7 @@ import 'log.dart';
 import 'login_Type.dart';
 import 'homeScreen.dart';
 import 'options_Screen.dart'; // Import OptionsScreen
+import 'app_theme.dart';
 
 final loginType = LoginType();
 
@@ -15,15 +16,9 @@ class EmailAuthScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: appCanvas,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF7F7FD5), Color(0xFF86A8E7), Color(0xFF91EAE4)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
+        color: appCanvas,
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
@@ -33,15 +28,17 @@ class EmailAuthScreen extends StatelessWidget {
                 // Replace Hero + CircleAvatar with a clear logo image
 
                 Card(
-                  elevation: 18,
+                  elevation: 0,
                   margin: const EdgeInsets.symmetric(horizontal: 8),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   color: Colors.white,
-                  shadowColor: Colors.deepPurple.withOpacity(0.12),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 28,
+                      vertical: 36,
+                    ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -50,7 +47,7 @@ class EmailAuthScreen extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 26,
                             fontWeight: FontWeight.bold,
-                            color: Colors.deepPurple,
+                            color: appPrimary,
                             letterSpacing: 0.7,
                           ),
                           textAlign: TextAlign.center,
@@ -65,12 +62,21 @@ class EmailAuthScreen extends StatelessWidget {
                         const SizedBox(height: 18),
                         Row(
                           children: [
-                            Expanded(child: Divider(color: Colors.blue.shade100)),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                              child: Text("or", style: TextStyle(color: Colors.grey[600])),
+                            Expanded(
+                              child: Divider(color: Colors.blue.shade100),
                             ),
-                            Expanded(child: Divider(color: Colors.blue.shade100)),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8.0,
+                              ),
+                              child: Text(
+                                "or",
+                                style: TextStyle(color: Colors.grey[600]),
+                              ),
+                            ),
+                            Expanded(
+                              child: Divider(color: Colors.blue.shade100),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 18),
@@ -83,13 +89,15 @@ class EmailAuthScreen extends StatelessWidget {
                             onPressed: () {
                               Navigator.push(
                                 context,
-                                MaterialPageRoute(builder: (_) => const ForgotPasswordScreen()),
+                                MaterialPageRoute(
+                                  builder: (_) => const ForgotPasswordScreen(),
+                                ),
                               );
                             },
                             child: const Text(
                               "Forgot Password?",
                               style: TextStyle(
-                                color: Colors.deepPurple,
+                                color: appPrimary,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
@@ -100,17 +108,27 @@ class EmailAuthScreen extends StatelessWidget {
                             Navigator.push(
                               context,
                               PageRouteBuilder(
-                                pageBuilder: (_, __, ___) => const EmailSignUpScreen(),
-                                transitionsBuilder: (context, animation, secondaryAnimation, child) {
-                                  return FadeTransition(opacity: animation, child: child);
-                                },
+                                pageBuilder: (_, __, ___) =>
+                                    const EmailSignUpScreen(),
+                                transitionsBuilder:
+                                    (
+                                      context,
+                                      animation,
+                                      secondaryAnimation,
+                                      child,
+                                    ) {
+                                      return FadeTransition(
+                                        opacity: animation,
+                                        child: child,
+                                      );
+                                    },
                               ),
                             );
                           },
                           child: const Text(
                             "Don't have an account? Sign Up",
                             style: TextStyle(
-                              color: Colors.deepPurple,
+                              color: appPrimary,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -197,7 +215,8 @@ class _LoginFormState extends State<_LoginForm> {
 
       if (FirebaseAuth.instance.currentUser?.emailVerified == false) {
         setState(() {
-          _error = "Please verify your email address before logging in. Check your inbox for a verification email.";
+          _error =
+              "Please verify your email address before logging in. Check your inbox for a verification email.";
         });
         await FirebaseAuth.instance.signOut();
         logUserEvent('LoginFail', details: 'Email not verified');
@@ -236,7 +255,8 @@ class _LoginFormState extends State<_LoginForm> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) => const OptionsScreen(), // <-- Change to OptionsScreen
+            builder: (_) =>
+                const OptionsScreen(), // <-- Change to OptionsScreen
           ),
         );
         Future.delayed(const Duration(milliseconds: 300), () {
@@ -245,7 +265,9 @@ class _LoginFormState extends State<_LoginForm> {
               content: Text(message),
               backgroundColor: Colors.teal,
               behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           );
         });
@@ -295,11 +317,17 @@ class _LoginFormState extends State<_LoginForm> {
               keyboardType: TextInputType.emailAddress,
               validator: (value) {
                 if (value == null || value.isEmpty) {
-                  logUserEvent('Login Validation Failed', details: 'Email empty');
+                  logUserEvent(
+                    'Login Validation Failed',
+                    details: 'Email empty',
+                  );
                   return 'Please enter your email address';
                 }
                 if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(value)) {
-                  logUserEvent('Login Validation Failed', details: 'Invalid email format');
+                  logUserEvent(
+                    'Login Validation Failed',
+                    details: 'Invalid email format',
+                  );
                   return 'Enter a valid email address';
                 }
                 return null;
@@ -320,26 +348,33 @@ class _LoginFormState extends State<_LoginForm> {
                 labelStyle: const TextStyle(color: Colors.black87),
                 suffixIcon: IconButton(
                   icon: Icon(
-                    _obscurePassword
-                        ? Icons.visibility_off
-                        : Icons.visibility,
+                    _obscurePassword ? Icons.visibility_off : Icons.visibility,
                   ),
                   onPressed: () {
                     setState(() {
                       _obscurePassword = !_obscurePassword;
                     });
-                    logUserEvent('Password Visibility Toggled', details: _obscurePassword ? 'Hidden' : 'Visible');
+                    logUserEvent(
+                      'Password Visibility Toggled',
+                      details: _obscurePassword ? 'Hidden' : 'Visible',
+                    );
                   },
                 ),
               ),
               obscureText: _obscurePassword,
               validator: (value) {
                 if (value == null || value.isEmpty) {
-                  logUserEvent('Login Validation Failed', details: 'Password empty');
+                  logUserEvent(
+                    'Login Validation Failed',
+                    details: 'Password empty',
+                  );
                   return 'Please enter your password';
                 }
                 if (value.length < 6) {
-                  logUserEvent('Login Validation Failed', details: 'Password too short');
+                  logUserEvent(
+                    'Login Validation Failed',
+                    details: 'Password too short',
+                  );
                   return 'Password must be at least 6 characters long';
                 }
                 return null;
@@ -354,19 +389,29 @@ class _LoginFormState extends State<_LoginForm> {
                 opacity: _error != null ? 1 : 0,
                 duration: const Duration(milliseconds: 300),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 8,
+                    horizontal: 12,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.red.withOpacity(0.08),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.error_outline, color: Colors.red, size: 20),
+                      const Icon(
+                        Icons.error_outline,
+                        color: Colors.red,
+                        size: 20,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           _error!,
-                          style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w500),
+                          style: const TextStyle(
+                            color: Colors.red,
+                            fontWeight: FontWeight.w500,
+                          ),
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -383,9 +428,12 @@ class _LoginFormState extends State<_LoginForm> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
-                backgroundColor: Colors.deepPurple,
+                backgroundColor: appPrimary,
                 foregroundColor: Colors.white,
-                textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                textStyle: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
                 elevation: 5,
               ),
               onPressed: _loading
@@ -453,7 +501,8 @@ class _SocialLoginButtonsState extends State<_SocialLoginButtons> {
         logUserEvent('GoogleLoginCancel');
         return;
       }
-      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      final GoogleSignInAuthentication googleAuth =
+          await googleUser.authentication;
       final credential = GoogleAuthProvider.credential(
         accessToken: googleAuth.accessToken,
         idToken: googleAuth.idToken,
@@ -490,7 +539,9 @@ class _SocialLoginButtonsState extends State<_SocialLoginButtons> {
       if (mounted) {
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => const OptionsScreen()), // <-- Change to OptionsScreen
+          MaterialPageRoute(
+            builder: (_) => const OptionsScreen(),
+          ), // <-- Change to OptionsScreen
         );
         Future.delayed(const Duration(milliseconds: 300), () {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -498,7 +549,9 @@ class _SocialLoginButtonsState extends State<_SocialLoginButtons> {
               content: Text(message),
               backgroundColor: Colors.teal,
               behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           );
         });
@@ -537,23 +590,28 @@ class _SocialLoginButtonsState extends State<_SocialLoginButtons> {
 
       logUserEvent('Guest Login');
       if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text("Logged in as user"),
+            backgroundColor: Colors.teal,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        );
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (_) => const OptionsScreen()), // <-- Change to OptionsScreen
+          MaterialPageRoute(
+            builder: (_) => const OptionsScreen(),
+          ), // <-- Change to OptionsScreen
         );
-        Future.delayed(const Duration(milliseconds: 300), () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: const Text("Logged in as user"),
-              backgroundColor: Colors.teal,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          );
-        });
       }
     } on FirebaseAuthException catch (e) {
-      logUserEvent('Guest Login Failed', details: 'Code: ${e.code}, Message: ${e.message}');
+      logUserEvent(
+        'Guest Login Failed',
+        details: 'Code: ${e.code}, Message: ${e.message}',
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -573,7 +631,9 @@ class _SocialLoginButtonsState extends State<_SocialLoginButtons> {
         );
       }
     } finally {
-      setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -592,7 +652,10 @@ class _SocialLoginButtonsState extends State<_SocialLoginButtons> {
               ),
               backgroundColor: Colors.red.shade400,
               foregroundColor: Colors.white,
-              textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              textStyle: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
               elevation: 5,
             ),
             onPressed: _loading ? null : _signInWithGoogle,
@@ -608,9 +671,12 @@ class _SocialLoginButtonsState extends State<_SocialLoginButtons> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
-              backgroundColor: Colors.deepPurple,
+              backgroundColor: appPrimary,
               foregroundColor: Colors.white,
-              textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              textStyle: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
               elevation: 5,
             ),
             onPressed: _loading ? null : _signInAnonymously,
@@ -666,7 +732,8 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
       );
       await FirebaseAuth.instance.currentUser?.sendEmailVerification();
       setState(() {
-        _info = "A verification email has been sent. Please check your inbox (Also spam folder) and verify your email before signing in.";
+        _info =
+            "A verification email has been sent. Please check your inbox (Also spam folder) and verify your email before signing in.";
       });
       await FirebaseAuth.instance.signOut();
       logUserEvent('User Signup', details: _email.text.trim());
@@ -674,7 +741,10 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
       setState(() {
         _error = _getFriendlyError(e.code, e.message);
       });
-      logUserEvent('Signup Failed', details: 'Code: ${e.code}, Message: ${e.message}');
+      logUserEvent(
+        'Signup Failed',
+        details: 'Code: ${e.code}, Message: ${e.message}',
+      );
     } catch (e) {
       setState(() {
         _error = "An unexpected error occurred. Please try again.";
@@ -697,32 +767,27 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: appCanvas,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF7F7FD5), Color(0xFF86A8E7), Color(0xFF91EAE4)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
+        color: appCanvas,
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-
                 Card(
-                  elevation: 18,
+                  elevation: 0,
                   margin: const EdgeInsets.symmetric(horizontal: 8),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(22),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   color: Colors.white,
-                  shadowColor: Colors.deepPurple.withOpacity(0.12),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 28,
+                      vertical: 36,
+                    ),
                     child: Form(
                       key: _formKey,
                       child: Column(
@@ -733,7 +798,7 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
                             style: TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
-                              color: Colors.deepPurple,
+                              color: appPrimary,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -754,11 +819,19 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
                             keyboardType: TextInputType.emailAddress,
                             validator: (value) {
                               if (value == null || value.isEmpty) {
-                                logUserEvent('Signup Validation Failed', details: 'Email empty');
+                                logUserEvent(
+                                  'Signup Validation Failed',
+                                  details: 'Email empty',
+                                );
                                 return 'Please enter your email address';
                               }
-                              if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(value)) {
-                                logUserEvent('Signup Validation Failed', details: 'Invalid email format');
+                              if (!RegExp(
+                                r'^[^@]+@[^@]+\.[^@]+',
+                              ).hasMatch(value)) {
+                                logUserEvent(
+                                  'Signup Validation Failed',
+                                  details: 'Invalid email format',
+                                );
                                 return 'Enter a valid email address';
                               }
                               return null;
@@ -783,18 +856,29 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
                                   setState(() {
                                     _obscurePassword = !_obscurePassword;
                                   });
-                                  logUserEvent('Signup Password Visibility Toggled', details: _obscurePassword ? 'Hidden' : 'Visible');
+                                  logUserEvent(
+                                    'Signup Password Visibility Toggled',
+                                    details: _obscurePassword
+                                        ? 'Hidden'
+                                        : 'Visible',
+                                  );
                                 },
                               ),
                             ),
                             obscureText: _obscurePassword,
                             validator: (value) {
                               if (value == null || value.isEmpty) {
-                                logUserEvent('Signup Validation Failed', details: 'Password empty');
+                                logUserEvent(
+                                  'Signup Validation Failed',
+                                  details: 'Password empty',
+                                );
                                 return 'Please enter your password';
                               }
                               if (value.length < 6) {
-                                logUserEvent('Signup Validation Failed', details: 'Password too short');
+                                logUserEvent(
+                                  'Signup Validation Failed',
+                                  details: 'Password too short',
+                                );
                                 return 'Password must be at least 6 characters long';
                               }
                               return null;
@@ -808,26 +892,36 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
                                 opacity: _error != null ? 1 : 0,
                                 duration: const Duration(milliseconds: 300),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 8,
+                                    horizontal: 12,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: Colors.red.withOpacity(0.08),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Row(
                                     children: [
-                                      const Icon(Icons.error_outline, color: Colors.red, size: 20),
+                                      const Icon(
+                                        Icons.error_outline,
+                                        color: Colors.red,
+                                        size: 20,
+                                      ),
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Text(
                                           _error!,
-                                          style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w500),
+                                          style: const TextStyle(
+                                            color: Colors.red,
+                                            fontWeight: FontWeight.w500,
+                                          ),
                                           textAlign: TextAlign.center,
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                            ),
+                              ),
                             ),
                           if (_info != null)
                             Padding(
@@ -836,19 +930,29 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
                                 opacity: _info != null ? 1 : 0,
                                 duration: const Duration(milliseconds: 300),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 8,
+                                    horizontal: 12,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: Colors.green.withOpacity(0.08),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Row(
                                     children: [
-                                      const Icon(Icons.check_circle, color: Colors.green, size: 20),
+                                      const Icon(
+                                        Icons.check_circle,
+                                        color: Colors.green,
+                                        size: 20,
+                                      ),
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Text(
                                           _info!,
-                                          style: const TextStyle(color: Colors.green, fontWeight: FontWeight.w500),
+                                          style: const TextStyle(
+                                            color: Colors.green,
+                                            fontWeight: FontWeight.w500,
+                                          ),
                                           textAlign: TextAlign.center,
                                         ),
                                       ),
@@ -861,15 +965,19 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
                             width: double.infinity,
                             child: ElevatedButton(
                               style: ElevatedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(16),
                                 ),
-                                backgroundColor: Colors.deepPurple,
+                                backgroundColor: appPrimary,
                                 foregroundColor: Colors.white,
-                                textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                                textStyle: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
                                 elevation: 5,
-                                shadowColor: Colors.deepPurpleAccent,
                               ),
                               onPressed: _loading
                                   ? null
@@ -897,13 +1005,15 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
                             onPressed: _loading
                                 ? null
                                 : () {
-                                    logUserEvent('Navigate to Login from Signup');
+                                    logUserEvent(
+                                      'Navigate to Login from Signup',
+                                    );
                                     Navigator.pop(context);
-                                   },
+                                  },
                             child: Text(
                               "Already have an account? Login",
                               style: TextStyle(
-                                color: Colors.deepPurple,
+                                color: appPrimary,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
@@ -944,9 +1054,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       _error = null;
     });
     try {
-      await FirebaseAuth.instance.sendPasswordResetEmail(email: _emailController.text.trim());
+      await FirebaseAuth.instance.sendPasswordResetEmail(
+        email: _emailController.text.trim(),
+      );
       setState(() {
-        _message = "A password reset email has been sent. Please check your inbox (and spam folder).";
+        _message =
+            "A password reset email has been sent. Please check your inbox (and spam folder).";
       });
     } on FirebaseAuthException catch (e) {
       setState(() {
@@ -974,30 +1087,24 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        title: const Text("Forgot Password"),
-        backgroundColor: Colors.deepPurple,
-        foregroundColor: Colors.white,
-        elevation: 4,
-      ),
+      backgroundColor: appCanvas,
+      appBar: AppBar(title: const Text('Forgot Password')),
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF7F7FD5), Color(0xFF86A8E7), Color(0xFF91EAE4)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
+        color: appCanvas,
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
             child: Card(
-              elevation: 12,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               color: Colors.white,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 28,
+                  vertical: 36,
+                ),
                 child: Form(
                   key: _formKey,
                   child: Column(
@@ -1008,7 +1115,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
-                          color: Colors.deepPurple,
+                          color: appPrimary,
                         ),
                       ),
                       const SizedBox(height: 18),
@@ -1040,19 +1147,29 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             opacity: _error != null ? 1 : 0,
                             duration: const Duration(milliseconds: 300),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 8,
+                                horizontal: 12,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.red.withOpacity(0.08),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.error_outline, color: Colors.red, size: 20),
+                                  const Icon(
+                                    Icons.error_outline,
+                                    color: Colors.red,
+                                    size: 20,
+                                  ),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
                                       _error!,
-                                      style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w500),
+                                      style: const TextStyle(
+                                        color: Colors.red,
+                                        fontWeight: FontWeight.w500,
+                                      ),
                                       textAlign: TextAlign.center,
                                     ),
                                   ),
@@ -1068,19 +1185,29 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             opacity: _message != null ? 1 : 0,
                             duration: const Duration(milliseconds: 300),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 8,
+                                horizontal: 12,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.green.withOpacity(0.08),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.check_circle, color: Colors.green, size: 20),
+                                  const Icon(
+                                    Icons.check_circle,
+                                    color: Colors.green,
+                                    size: 20,
+                                  ),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
                                       _message!,
-                                      style: const TextStyle(color: Colors.green, fontWeight: FontWeight.w500),
+                                      style: const TextStyle(
+                                        color: Colors.green,
+                                        fontWeight: FontWeight.w500,
+                                      ),
                                       textAlign: TextAlign.center,
                                     ),
                                   ),
@@ -1098,9 +1225,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),
-                            backgroundColor: Colors.deepPurple,
+                            backgroundColor: appPrimary,
                             foregroundColor: Colors.white,
-                            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            textStyle: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
                             elevation: 5,
                           ),
                           onPressed: _loading
@@ -1135,7 +1265,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         child: const Text(
                           "Back to Login",
                           style: TextStyle(
-                            color: Colors.deepPurple,
+                            color: appPrimary,
                             fontWeight: FontWeight.w500,
                           ),
                         ),

@@ -7,6 +7,7 @@ import 'options_Screen.dart';
 import 'authentications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'contact_Us.dart';
+import 'app_theme.dart';
 
 class SgpaCalculatorScreen extends StatefulWidget {
   const SgpaCalculatorScreen({Key? key}) : super(key: key);
@@ -15,10 +16,15 @@ class SgpaCalculatorScreen extends StatefulWidget {
   State<SgpaCalculatorScreen> createState() => _SgpaCalculatorScreenState();
 }
 
-class _SgpaCalculatorScreenState extends State<SgpaCalculatorScreen> with SingleTickerProviderStateMixin {
+class _SgpaCalculatorScreenState extends State<SgpaCalculatorScreen>
+    with SingleTickerProviderStateMixin {
   final List<Subject> _subjects = [Subject(name: '', grade: 'A', credits: 3)];
-  final List<TextEditingController> _nameControllers = [TextEditingController()];
-  final List<TextEditingController> _creditControllers = [TextEditingController(text: '3')];
+  final List<TextEditingController> _nameControllers = [
+    TextEditingController(),
+  ];
+  final List<TextEditingController> _creditControllers = [
+    TextEditingController(text: '3'),
+  ];
   final List<String> _gradeControllers = ['A'];
 
   final Map<String, double> gradePoints = {
@@ -45,7 +51,10 @@ class _SgpaCalculatorScreenState extends State<SgpaCalculatorScreen> with Single
       duration: const Duration(milliseconds: 700),
       vsync: this,
     );
-    _fadeAnimation = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
+    _fadeAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeInOut,
+    );
     _loadSavedSubjects();
     super.initState();
   }
@@ -60,14 +69,20 @@ class _SgpaCalculatorScreenState extends State<SgpaCalculatorScreen> with Single
       _nameControllers.clear();
       _creditControllers.clear();
       _gradeControllers.clear();
-      if (names != null && grades != null && credits != null &&
-          names.length == grades.length && grades.length == credits.length && names.isNotEmpty) {
+      if (names != null &&
+          grades != null &&
+          credits != null &&
+          names.length == grades.length &&
+          grades.length == credits.length &&
+          names.isNotEmpty) {
         for (int i = 0; i < names.length; i++) {
-          _subjects.add(Subject(
-            name: names[i],
-            grade: grades[i],
-            credits: int.tryParse(credits[i]) ?? 0,
-          ));
+          _subjects.add(
+            Subject(
+              name: names[i],
+              grade: grades[i],
+              credits: int.tryParse(credits[i]) ?? 0,
+            ),
+          );
           _nameControllers.add(TextEditingController(text: names[i]));
           _creditControllers.add(TextEditingController(text: credits[i]));
           _gradeControllers.add(grades[i]);
@@ -83,9 +98,18 @@ class _SgpaCalculatorScreenState extends State<SgpaCalculatorScreen> with Single
 
   Future<void> _saveSubjects() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList('sgpa_names', _subjects.map((s) => s.name).toList());
-    await prefs.setStringList('sgpa_grades', _subjects.map((s) => s.grade).toList());
-    await prefs.setStringList('sgpa_credits', _subjects.map((s) => s.credits.toString()).toList());
+    await prefs.setStringList(
+      'sgpa_names',
+      _subjects.map((s) => s.name).toList(),
+    );
+    await prefs.setStringList(
+      'sgpa_grades',
+      _subjects.map((s) => s.grade).toList(),
+    );
+    await prefs.setStringList(
+      'sgpa_credits',
+      _subjects.map((s) => s.credits.toString()).toList(),
+    );
   }
 
   void _addSubject() {
@@ -135,7 +159,9 @@ class _SgpaCalculatorScreenState extends State<SgpaCalculatorScreen> with Single
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Please enter valid grades and credits for all subjects.'),
+            content: Text(
+              'Please enter valid grades and credits for all subjects.',
+            ),
             backgroundColor: Colors.red,
             behavior: SnackBarBehavior.floating,
           ),
@@ -159,9 +185,7 @@ class _SgpaCalculatorScreenState extends State<SgpaCalculatorScreen> with Single
 
   Widget _buildSubjectTile(int index) {
     return Card(
-      elevation: 6,
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      margin: const EdgeInsets.symmetric(vertical: 6),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -169,22 +193,23 @@ class _SgpaCalculatorScreenState extends State<SgpaCalculatorScreen> with Single
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: Colors.deepPurple.shade100,
+                  backgroundColor: appPrimary.withOpacity(0.1),
                   child: Text(
                     "${index + 1}",
-                    style: const TextStyle(color: Colors.deepPurple, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      color: appPrimary,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: TextFormField(
                     controller: _nameControllers[index],
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       labelText: 'Subject Name',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                       isDense: true,
-                      prefixIcon: const Icon(Icons.edit, color: Colors.deepPurple),
-                      errorStyle: const TextStyle(color: Colors.red),
+                      prefixIcon: Icon(Icons.edit_outlined),
                     ),
                     onChanged: (value) {
                       _subjects[index].name = value;
@@ -200,7 +225,9 @@ class _SgpaCalculatorScreenState extends State<SgpaCalculatorScreen> with Single
                 const SizedBox(width: 8),
                 if (_subjects.length > 1)
                   IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.red),
+                    tooltip: 'Remove subject ${index + 1}',
+                    icon: const Icon(Icons.delete_outline),
+                    color: Theme.of(context).colorScheme.error,
                     onPressed: () => _removeSubject(index),
                   ),
               ],
@@ -212,12 +239,10 @@ class _SgpaCalculatorScreenState extends State<SgpaCalculatorScreen> with Single
                   flex: 2,
                   child: DropdownButtonFormField<String>(
                     value: _gradeControllers[index],
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       labelText: 'Grade',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                       isDense: true,
-                      prefixIcon: const Icon(Icons.grade, color: Colors.deepPurple),
-                      errorStyle: const TextStyle(color: Colors.red),
+                      prefixIcon: Icon(Icons.grade_outlined),
                     ),
                     items: gradePoints.keys.map((String grade) {
                       return DropdownMenuItem<String>(
@@ -239,12 +264,10 @@ class _SgpaCalculatorScreenState extends State<SgpaCalculatorScreen> with Single
                   flex: 2,
                   child: TextFormField(
                     controller: _creditControllers[index],
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       labelText: 'Credits',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                       isDense: true,
-                      prefixIcon: const Icon(Icons.numbers, color: Colors.deepPurple),
-                      errorStyle: const TextStyle(color: Colors.red),
+                      prefixIcon: Icon(Icons.numbers),
                     ),
                     keyboardType: TextInputType.number,
                     autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -279,9 +302,11 @@ class _SgpaCalculatorScreenState extends State<SgpaCalculatorScreen> with Single
       builder: (context, snapshot) {
         final isAdmin = snapshot.data ?? false;
         return PopupMenuButton<String>(
-          icon: const Icon(Icons.more_vert, color: Colors.white),
+          icon: const Icon(Icons.more_vert),
           color: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           onSelected: (value) async {
             if (value == 'feedback') {
               if (user == null || user.isAnonymous) {
@@ -301,7 +326,7 @@ class _SgpaCalculatorScreenState extends State<SgpaCalculatorScreen> with Single
               await FirebaseAuth.instance.signOut();
               Navigator.of(context).pushAndRemoveUntil(
                 MaterialPageRoute(builder: (_) => const EmailAuthScreen()),
-                    (route) => false,
+                (route) => false,
               );
             } else if (value == 'manage_messages') {
               showManageMessagesDialog(context);
@@ -394,134 +419,66 @@ class _SgpaCalculatorScreenState extends State<SgpaCalculatorScreen> with Single
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        // Gradient background that covers the whole screen, including behind the app bar
-        const Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF7F7FD5), Color(0xFF86A8E7), Color(0xFF91EAE4)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-          ),
-        ),
-        Scaffold(
-          extendBodyBehindAppBar: true,
-          backgroundColor: Colors.transparent,
-          floatingActionButton: ElevatedButton.icon(
-            onPressed: _calculateSGPA,
-            icon: const Icon(Icons.calculate),
-            label: const Text("Calculate SGPA"),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              elevation: 6,
-            ),
-          ),
-          appBar: AppBar(
-            title: const Text("SGPA Calculator"),
-            centerTitle: true,
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            foregroundColor: Colors.white,
-            actions: [
-              _buildPopupMenu(context),
-            ],
-          ),
-          body: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(18),
+    return Scaffold(
+      floatingActionButton: MediaQuery.viewInsetsOf(context).bottom == 0
+          ? FloatingActionButton.extended(
+              onPressed: _calculateSGPA,
+              icon: const Icon(Icons.calculate_outlined),
+              label: const Text('Calculate'),
+            )
+          : null,
+      appBar: AppBar(
+        title: const Text('SGPA Calculator'),
+        actions: [_buildPopupMenu(context)],
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 96),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildHeader(),
-                  const SizedBox(height: 18),
                   _buildSummaryCard(),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
                   ...List.generate(_subjects.length, _buildSubjectTile),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
-                    child: ElevatedButton.icon(
+                    child: OutlinedButton.icon(
                       onPressed: _addSubject,
-                      icon: const Icon(Icons.add_circle_outline, size: 28),
-                      label: const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 6),
-                        child: Text(
-                          "Add Subject",
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.deepPurple,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        elevation: 8,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add Subject'),
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
                   _buildSGPAResult(),
-                  const SizedBox(height: 24),
                 ],
               ),
             ),
           ),
         ),
-      ],
-    );
-  }
-
-  Widget _buildHeader() {
-    return Row(
-      children: [
-        Container(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(colors: [Colors.deepPurple, Colors.blueAccent]),
-          ),
-          padding: const EdgeInsets.all(6),
-          child: const Icon(Icons.school, color: Colors.white, size: 32),
-        ),
-        const SizedBox(width: 12),
-        const Text(
-          "SGPA Calculator",
-          style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
-            color: Colors.deepPurple,
-            shadows: [Shadow(color: Colors.white54, blurRadius: 8, offset: Offset(1, 2))],
-          ),
-        ),
-      ],
+      ),
     );
   }
 
   Widget _buildSummaryCard() {
     return Card(
-      color: Colors.deepPurple.shade50,
-      elevation: 3,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 18),
-        child: Row(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        child: Wrap(
+          spacing: 20,
+          runSpacing: 8,
           children: [
-            const Icon(Icons.list_alt, color: Colors.deepPurple),
-            const SizedBox(width: 8),
-            Text("Subjects: $totalSubjects", style: const TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(width: 18),
-            const Icon(Icons.numbers, color: Colors.deepPurple),
-            const SizedBox(width: 8),
-            Text("Total Credits: $totalCredits", style: const TextStyle(fontWeight: FontWeight.bold)),
+            _SummaryItem(
+              icon: Icons.list_alt,
+              label: '$totalSubjects subjects',
+            ),
+            _SummaryItem(
+              icon: Icons.numbers,
+              label: '$totalCredits total credits',
+            ),
           ],
         ),
       ),
@@ -536,40 +493,60 @@ class _SgpaCalculatorScreenState extends State<SgpaCalculatorScreen> with Single
           opacity: _fadeAnimation.value,
           child: sgpa != null
               ? Card(
-            elevation: 10,
-            color: Colors.green.shade50,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 18),
-              child: Row(
-                children: [
-                  Container(
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(colors: [Colors.green, Colors.lightGreenAccent]),
-                    ),
-                    padding: const EdgeInsets.all(8),
-                    child: const Icon(Icons.emoji_events, color: Colors.white, size: 36),
+                  color: const Color(0xFFEAF5F2),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: const BorderSide(color: Color(0xFFC9E4DC)),
                   ),
-                  const SizedBox(width: 18),
-                  Expanded(
-                    child: Text(
-                      "🎓 Your SGPA: ${sgpa!.toStringAsFixed(2)}",
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.green,
-                        shadows: [Shadow(color: Colors.black12, blurRadius: 8, offset: Offset(1, 2))],
-                      ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 20,
+                      horizontal: 18,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.insights_outlined,
+                          color: appSecondary,
+                          size: 30,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Text(
+                            'Your SGPA: ${sgpa!.toStringAsFixed(2)}',
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              color: appSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            ),
-          )
+                )
               : const SizedBox.shrink(),
         );
       },
+    );
+  }
+}
+
+class _SummaryItem extends StatelessWidget {
+  const _SummaryItem({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 19, color: appPrimary),
+        const SizedBox(width: 8),
+        Text(label, style: Theme.of(context).textTheme.titleMedium),
+      ],
     );
   }
 }

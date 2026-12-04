@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter/services.dart';
 import 'log.dart';
@@ -222,10 +223,7 @@ class _EditorHandlingScreenState extends State<EditorHandlingScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Manage Editors', style: TextStyle(color: Colors.white)),
-        backgroundColor: Colors.deepPurple,
-        iconTheme: const IconThemeData(color: Colors.white),
-        elevation: 4,
+        title: const Text('Manage Editors'),
         actions: [
           IconButton(
             icon: const Icon(Icons.add),
@@ -234,15 +232,8 @@ class _EditorHandlingScreenState extends State<EditorHandlingScreen> {
           ),
         ],
       ),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF7F7FD5), Color(0xFF86A8E7), Color(0xFF91EAE4)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        padding: const EdgeInsets.all(12),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
         child: Column(
           children: [
             Row(
@@ -268,7 +259,7 @@ class _EditorHandlingScreenState extends State<EditorHandlingScreen> {
                     final count = snapshot.data?.length ?? 0;
                     return Chip(
                       label: Text('Total: $count'),
-                      backgroundColor: Colors.deepPurple.shade100,
+                      backgroundColor: appPrimary.withOpacity(0.1),
                       labelStyle: const TextStyle(fontWeight: FontWeight.w600),
                     );
                   },
@@ -306,20 +297,14 @@ class _EditorHandlingScreenState extends State<EditorHandlingScreen> {
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(18),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.deepPurple.withOpacity(0.08),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
+                          border: Border.all(color: appBorder),
                         ),
                         child: ListTile(
                           dense: true,
                           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                           leading: const CircleAvatar(
                             radius: 18,
-                            backgroundColor: Colors.deepPurple,
+                            backgroundColor: appPrimary,
                             child: Icon(Icons.person, color: Colors.white, size: 18),
                           ),
                           title: Text(

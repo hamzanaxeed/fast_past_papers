@@ -17,6 +17,7 @@ import 'package:file_picker/file_picker.dart';
 import 'dart:async';
 import 'editor_Handling.dart';
 import 'package:fast_past_papers/contact_Us.dart';
+import 'app_theme.dart';
 
 class PastPaperHomeScreen extends StatefulWidget {
   const PastPaperHomeScreen({Key? key}) : super(key: key);
@@ -29,12 +30,15 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
   final ValueNotifier<String> _folderPath = ValueNotifier<String>('');
   final ValueNotifier<String?> _bucket = ValueNotifier<String?>('pastpapers');
   final ValueNotifier<String> _title = ValueNotifier<String>('Past Papers');
-  final List<_FolderNavState> _navStack = [ _FolderNavState('', 'Past Papers', 'pastpapers') ];
+  final List<_FolderNavState> _navStack = [
+    _FolderNavState('', 'Past Papers', 'pastpapers'),
+  ];
 
   // --- Search state ---
   final TextEditingController _searchController = TextEditingController();
   bool _isSearching = false;
   bool _isSearchLoading = false;
+  String? _searchError;
   List<dynamic> _searchResults = [];
   StreamController<FolderFile>? _searchStreamController;
 
@@ -96,7 +100,12 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
     return editor != null;
   }
 
-  void _handleMenu(BuildContext context, String value, bool canCreateFolder, bool isAdmin) async {
+  void _handleMenu(
+    BuildContext context,
+    String value,
+    bool canCreateFolder,
+    bool isAdmin,
+  ) async {
     if (value == 'editors') {
       Navigator.push(
         context,
@@ -121,14 +130,20 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
         showFeedbackDialog(context);
       }
     } else if (value == 'log' && isAdmin) {
-      Navigator.push(context, MaterialPageRoute(builder: (_) => const ViewLogsScreen()));
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const ViewLogsScreen()),
+      );
     } else if (value == 'message' && isAdmin) {
       showManageMessagesDialog(context);
     } else if (value == 'upload_file') {
       final canUpload = await _canUpload();
       if (!canUpload) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Only logged-in user can upload files.'), backgroundColor: Colors.red),
+          const SnackBar(
+            content: Text('Only logged-in user can upload files.'),
+            backgroundColor: Colors.red,
+          ),
         );
         return;
       }
@@ -211,11 +226,13 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
   void _performSearch(String query) async {
     final provider = Provider.of<PastPaperProvider>(context, listen: false);
     _searchStreamController?.close();
-    _searchStreamController = StreamController<FolderFile>();
+    final controller = StreamController<FolderFile>();
+    _searchStreamController = controller;
     if (query.trim().isEmpty) {
       setState(() {
         _isSearching = false;
         _isSearchLoading = false;
+        _searchError = null;
         _searchResults = [];
       });
       return;
@@ -223,16 +240,29 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
     setState(() {
       _isSearching = true;
       _isSearchLoading = true;
+      _searchError = null;
       _searchResults = [];
     });
     // Start streaming search
-    provider.searchAllRealtimeStream(query, _searchStreamController!).then((_) {
-      if (mounted) {
-        setState(() {
-          _isSearchLoading = false;
+    provider
+        .searchAllRealtimeStream(query, controller)
+        .then((_) {
+          if (mounted && identical(_searchStreamController, controller)) {
+            setState(() {
+              _isSearchLoading = false;
+            });
+          }
+        })
+        .catchError((Object error) {
+          controller.close();
+          if (mounted && identical(_searchStreamController, controller)) {
+            setState(() {
+              _isSearchLoading = false;
+              _searchError = 'Search failed: $error';
+              _searchResults = [];
+            });
+          }
         });
-      }
-    });
   }
 
   void _clearSearch() {
@@ -241,6 +271,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
     setState(() {
       _isSearching = false;
       _isSearchLoading = false;
+      _searchError = null;
       _searchResults = [];
     });
   }
@@ -255,61 +286,37 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
           future: _isAdmin(),
           builder: (context, adminSnapshot) {
             final isAdmin = adminSnapshot.data ?? false;
-            return Stack(
-              children: [
-                // Gradient background for the whole screen
-                const Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [Color(0xFF7F7FD5), Color(0xFF86A8E7), Color(0xFF91EAE4)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                    ),
-                  ),
-                ),
-                WillPopScope(
-                  onWillPop: () async {
+            return ValueListenableBuilder<String>(
+              valueListenable: _folderPath,
+              builder: (context, folderPath, _) {
+                return PopScope(
+                  canPop: !_selectionMode && folderPath.isEmpty,
+                  onPopInvokedWithResult: (didPop, result) {
+                    if (didPop) return;
                     if (_selectionMode) {
                       setState(() {
                         _selectionMode = false;
                         _selectedItems.clear();
                       });
-                      return false;
+                    } else if (_navStack.length > 1) {
+                      _onWillPop();
                     }
-                    return await _onWillPop();
                   },
                   child: Scaffold(
-                    extendBodyBehindAppBar: true,
-                    backgroundColor: Colors.transparent,
                     appBar: AppBar(
-                      backgroundColor: Colors.deepPurple,
-                      elevation: 0,
                       title: ValueListenableBuilder<String>(
                         valueListenable: _title,
                         builder: (context, title, _) => Text(
                           title,
-                          style: const TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.1,
-                            color: Colors.white,
-                            shadows: [
-                              Shadow(
-                                color: Colors.black26,
-                                blurRadius: 8,
-                                offset: Offset(1, 2),
-                              ),
-                            ],
-                          ),
+                          style: Theme.of(context).textTheme.titleLarge,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       leading: IconButton(
                         icon: Icon(
-                          (_navStack.length == 1) ? Icons.arrow_back : Icons.arrow_back_ios,
-                          color: Colors.white,
+                          (_navStack.length == 1)
+                              ? Icons.arrow_back
+                              : Icons.arrow_back_ios,
                         ),
                         onPressed: () async {
                           if (_selectionMode) {
@@ -325,17 +332,20 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                         },
                       ),
                       actions: [
-
                         if (!_selectionMode)
                           PopupMenuButton<String>(
-                            icon: const Icon(Icons.more_vert, color: Colors.white),
+                            icon: const Icon(Icons.more_vert),
                             color: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
                             onSelected: (value) {
                               if (value == 'about_us') {
                                 Navigator.push(
                                   context,
-                                  MaterialPageRoute(builder: (_) => const ContactUsScreen()),
+                                  MaterialPageRoute(
+                                    builder: (_) => const ContactUsScreen(),
+                                  ),
                                 );
                               } else {
                                 _handleMenu(context, value, canEdit, isAdmin);
@@ -347,7 +357,10 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                   value: 'editors',
                                   child: Row(
                                     children: const [
-                                      Icon(Icons.manage_accounts, color: Color(0xFF1976D2)),
+                                      Icon(
+                                        Icons.manage_accounts,
+                                        color: Color(0xFF1976D2),
+                                      ),
                                       SizedBox(width: 10),
                                       Text('Manage Editors'),
                                     ],
@@ -357,7 +370,10 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                 value: 'feedback',
                                 child: Row(
                                   children: const [
-                                    Icon(Icons.feedback_outlined, color: Color(0xFF1976D2)),
+                                    Icon(
+                                      Icons.feedback_outlined,
+                                      color: Color(0xFF1976D2),
+                                    ),
                                     SizedBox(width: 10),
                                     Text('Feedback'),
                                   ],
@@ -368,7 +384,10 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                   value: 'log',
                                   child: Row(
                                     children: const [
-                                      Icon(Icons.list_alt, color: Color(0xFF1976D2)),
+                                      Icon(
+                                        Icons.list_alt,
+                                        color: Color(0xFF1976D2),
+                                      ),
                                       SizedBox(width: 10),
                                       Text('View Logs'),
                                     ],
@@ -379,7 +398,10 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                   value: 'message',
                                   child: Row(
                                     children: const [
-                                      Icon(Icons.message, color: Color(0xFF1976D2)),
+                                      Icon(
+                                        Icons.message,
+                                        color: Color(0xFF1976D2),
+                                      ),
                                       SizedBox(width: 10),
                                       Text('Manage Messages'),
                                     ],
@@ -390,7 +412,10 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                   value: 'upload_file',
                                   child: Row(
                                     children: const [
-                                      Icon(Icons.upload_file, color: Color(0xFF1976D2)),
+                                      Icon(
+                                        Icons.upload_file,
+                                        color: Color(0xFF1976D2),
+                                      ),
                                       SizedBox(width: 10),
                                       Text('Upload File'),
                                     ],
@@ -401,7 +426,10 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                   value: 'create_folder',
                                   child: Row(
                                     children: const [
-                                      Icon(Icons.create_new_folder, color: Colors.deepPurple),
+                                      Icon(
+                                        Icons.create_new_folder,
+                                        color: appPrimary,
+                                      ),
                                       SizedBox(width: 10),
                                       Text('Create Folder'),
                                     ],
@@ -411,7 +439,10 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                 value: 'logout',
                                 child: Row(
                                   children: const [
-                                    Icon(Icons.logout, color: Color(0xFF1976D2)),
+                                    Icon(
+                                      Icons.logout,
+                                      color: Color(0xFF1976D2),
+                                    ),
                                     SizedBox(width: 10),
                                     Text('Logout'),
                                   ],
@@ -421,7 +452,10 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                 value: 'about_us',
                                 child: Row(
                                   children: const [
-                                    Icon(Icons.contact_mail, color: Color(0xFF1976D2)),
+                                    Icon(
+                                      Icons.contact_mail,
+                                      color: Color(0xFF1976D2),
+                                    ),
                                     SizedBox(width: 10),
                                     Text('About Us'),
                                   ],
@@ -431,48 +465,88 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                           ),
                         if (_selectionMode)
                           IconButton(
-                            icon: const Icon(Icons.delete, color: Colors.white),
+                            icon: const Icon(Icons.delete),
+                            color: Theme.of(context).colorScheme.error,
                             tooltip: 'Delete Selected',
                             onPressed: _selectedItems.isEmpty
                                 ? null
                                 : () async {
-                                    final provider = Provider.of<PastPaperProvider>(context, listen: false);
-                                    final items = provider.items.where((item) => _selectedItems.contains(item.fullPath)).toList();
+                                    final provider =
+                                        Provider.of<PastPaperProvider>(
+                                          context,
+                                          listen: false,
+                                        );
+                                    final items = provider.items
+                                        .where(
+                                          (item) => _selectedItems.contains(
+                                            item.fullPath,
+                                          ),
+                                        )
+                                        .toList();
                                     final confirm = await showDialog<bool>(
                                       context: context,
                                       builder: (ctx2) => AlertDialog(
                                         shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(18),
+                                          borderRadius: BorderRadius.circular(
+                                            18,
+                                          ),
                                         ),
                                         backgroundColor: Colors.white,
                                         title: Row(
                                           children: const [
-                                            Icon(Icons.delete, color: Colors.red, size: 28),
+                                            Icon(
+                                              Icons.delete,
+                                              color: Colors.red,
+                                              size: 28,
+                                            ),
                                             SizedBox(width: 10),
-                                            Text('Delete Selected', style: TextStyle(color: Colors.deepPurple, fontWeight: FontWeight.bold)),
+                                            Text(
+                                              'Delete Selected',
+                                              style: TextStyle(
+                                                color: appPrimary,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
                                           ],
                                         ),
                                         content: Text(
                                           'Are you sure you want to delete ${items.length} selected item(s)?',
-                                          style: const TextStyle(fontSize: 16, color: Colors.black87),
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            color: Colors.black87,
+                                          ),
                                         ),
-                                        actionsPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                        actionsPadding:
+                                            const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 8,
+                                            ),
                                         actions: [
                                           OutlinedButton(
-                                            onPressed: () => Navigator.pop(ctx2, false),
+                                            onPressed: () =>
+                                                Navigator.pop(ctx2, false),
                                             style: OutlinedButton.styleFrom(
-                                              foregroundColor: Colors.deepPurple,
-                                              side: const BorderSide(color: Colors.deepPurple),
-                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                              foregroundColor: appPrimary,
+                                              side: const BorderSide(
+                                                color: appPrimary,
+                                              ),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
                                             ),
                                             child: const Text('Cancel'),
                                           ),
                                           ElevatedButton(
-                                            onPressed: () => Navigator.pop(ctx2, true),
+                                            onPressed: () =>
+                                                Navigator.pop(ctx2, true),
                                             style: ElevatedButton.styleFrom(
                                               backgroundColor: Colors.red,
                                               foregroundColor: Colors.white,
-                                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
                                             ),
                                             child: const Text('Delete'),
                                           ),
@@ -481,21 +555,49 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                     );
                                     if (confirm == true) {
                                       final client = Supabase.instance.client;
+                                      var deletedCount = 0;
+                                      Object? firstError;
                                       for (final item in items) {
                                         try {
                                           if (item.isFolder) {
-                                            await _deleteFolderRecursive(client, item.bucket, item.fullPath);
+                                            await _deleteFolderRecursive(
+                                              client,
+                                              item.bucket,
+                                              item.fullPath,
+                                            );
                                             // --- Add edit log ---
-                                            await logEditEvent('Deleted folder "${item.fullPath}" in bucket "${item.bucket}"');
+                                            await logEditEvent(
+                                              'Deleted folder "${item.fullPath}" in bucket "${item.bucket}"',
+                                            );
                                           } else {
-                                            await client.storage.from(item.bucket).remove([item.fullPath]);
+                                            await client.storage
+                                                .from(item.bucket)
+                                                .remove([item.fullPath]);
                                             // --- Add edit log ---
-                                            await logEditEvent('Deleted file "${item.fullPath}" in bucket "${item.bucket}"');
+                                            await logEditEvent(
+                                              'Deleted file "${item.fullPath}" in bucket "${item.bucket}"',
+                                            );
                                           }
-                                        } catch (_) {}
+                                          deletedCount++;
+                                        } catch (error) {
+                                          firstError ??= error;
+                                        }
                                       }
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('Deleted ${items.length} item(s)!'), backgroundColor: Colors.green),
+                                      final failedCount =
+                                          items.length - deletedCount;
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            failedCount == 0
+                                                ? 'Deleted $deletedCount item(s)!'
+                                                : 'Deleted $deletedCount item(s); failed to delete $failedCount. $firstError',
+                                          ),
+                                          backgroundColor: failedCount == 0
+                                              ? Colors.green
+                                              : Colors.red,
+                                        ),
                                       );
                                       setState(() {
                                         _selectionMode = false;
@@ -512,33 +614,24 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                         children: [
                           // --- Search bar UI ---
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
-                            child: Material(
-                              elevation: 4,
-                              borderRadius: BorderRadius.circular(18),
-                              color: Colors.white,
-                              child: TextField(
-                                controller: _searchController,
-                                decoration: InputDecoration(
-                                  hintText: 'Search files or folders...',
-                                  prefixIcon: const Icon(Icons.search, color: Colors.deepPurple),
-                                  suffixIcon: _isSearching
-                                      ? IconButton(
-                                          icon: const Icon(Icons.clear, color: Colors.deepPurple),
-                                          onPressed: _clearSearch,
-                                        )
-                                      : null,
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(18),
-                                    borderSide: BorderSide.none,
-                                  ),
-                                  filled: true,
-                                  fillColor: Colors.white,
-                                  contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
-                                ),
-                                style: const TextStyle(fontSize: 16, color: Colors.deepPurple),
-                                onChanged: _performSearch,
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                            child: TextField(
+                              controller: _searchController,
+                              decoration: InputDecoration(
+                                hintText: 'Search files or folders...',
+                                prefixIcon: const Icon(Icons.search),
+                                suffixIcon: _isSearching
+                                    ? IconButton(
+                                        icon: const Icon(Icons.clear),
+                                        onPressed: _clearSearch,
+                                      )
+                                    : null,
                               ),
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                              onChanged: _performSearch,
                             ),
                           ),
                           // --- Search results or normal folder view ---
@@ -551,8 +644,8 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                       ),
                     ),
                   ),
-                ),
-              ],
+                );
+              },
             );
           },
         );
@@ -568,27 +661,41 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
         return ValueListenableBuilder<String?>(
           valueListenable: _bucket,
           builder: (context, bucket, _) {
-            final provider = Provider.of<PastPaperProvider>(context, listen: true);
+            final provider = Provider.of<PastPaperProvider>(
+              context,
+              listen: true,
+            );
             final items = provider.items;
             if (provider.loading) {
               return const Center(child: CircularProgressIndicator());
             }
             if (provider.error != null) {
-              return Center(child: Text(provider.error!, style: const TextStyle(color: Colors.red)));
+              return Center(
+                child: Text(
+                  provider.error!,
+                  style: const TextStyle(color: Colors.red),
+                ),
+              );
             }
             if (items.isEmpty) {
               return Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.folder_open, color: Colors.white54, size: 64),
+                    Icon(
+                      Icons.folder_open,
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.primary.withOpacity(0.55),
+                      size: 56,
+                    ),
                     const SizedBox(height: 16),
-                    const Text(
+                    Text(
                       'This folder is empty.',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w500,
-                        color: Colors.white70,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -600,20 +707,26 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
               builder: (context, adminSnapshot) {
                 final canEdit = adminSnapshot.data ?? false;
                 return ListView.builder(
-                  padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 16,
+                    horizontal: 12,
+                  ),
                   itemCount: items.length,
                   itemBuilder: (context, idx) {
                     final item = items[idx];
                     final isFolder = item.isFolder;
                     final selected = _selectedItems.contains(item.fullPath);
                     return GestureDetector(
-                      onLongPress: canEdit // <-- Allow both admin/editor
+                      onLongPress:
+                          canEdit // <-- Allow both admin/editor
                           ? () async {
                               if (_selectionMode) return;
                               showModalBottomSheet(
                                 context: context,
                                 shape: const RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+                                  borderRadius: BorderRadius.vertical(
+                                    top: Radius.circular(18),
+                                  ),
                                 ),
                                 builder: (ctx) {
                                   return SafeArea(
@@ -621,7 +734,10 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         ListTile(
-                                          leading: const Icon(Icons.select_all, color: Colors.deepPurple),
+                                          leading: const Icon(
+                                            Icons.select_all,
+                                            color: appPrimary,
+                                          ),
                                           title: const Text('Select More'),
                                           onTap: () {
                                             Navigator.pop(ctx);
@@ -632,7 +748,10 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                           },
                                         ),
                                         ListTile(
-                                          leading: const Icon(Icons.delete, color: Colors.red),
+                                          leading: const Icon(
+                                            Icons.delete,
+                                            color: Colors.red,
+                                          ),
                                           title: const Text('Delete'),
                                           onTap: () async {
                                             Navigator.pop(ctx);
@@ -640,37 +759,79 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                               context: context,
                                               builder: (ctx2) => AlertDialog(
                                                 shape: RoundedRectangleBorder(
-                                                  borderRadius: BorderRadius.circular(18),
+                                                  borderRadius:
+                                                      BorderRadius.circular(18),
                                                 ),
                                                 backgroundColor: Colors.white,
                                                 title: Row(
                                                   children: const [
-                                                    Icon(Icons.delete, color: Colors.red, size: 28),
+                                                    Icon(
+                                                      Icons.delete,
+                                                      color: Colors.red,
+                                                      size: 28,
+                                                    ),
                                                     SizedBox(width: 10),
-                                                    Text('Delete', style: TextStyle(color: Colors.deepPurple, fontWeight: FontWeight.bold)),
+                                                    Text(
+                                                      'Delete',
+                                                      style: TextStyle(
+                                                        color: appPrimary,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                      ),
+                                                    ),
                                                   ],
                                                 ),
                                                 content: Text(
                                                   'Are you sure you want to delete "${item.name}"?',
-                                                  style: const TextStyle(fontSize: 16, color: Colors.black87),
+                                                  style: const TextStyle(
+                                                    fontSize: 16,
+                                                    color: Colors.black87,
+                                                  ),
                                                 ),
-                                                actionsPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                                actionsPadding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 12,
+                                                      vertical: 8,
+                                                    ),
                                                 actions: [
                                                   OutlinedButton(
-                                                    onPressed: () => Navigator.pop(ctx2, false),
+                                                    onPressed: () =>
+                                                        Navigator.pop(
+                                                          ctx2,
+                                                          false,
+                                                        ),
                                                     style: OutlinedButton.styleFrom(
-                                                      foregroundColor: Colors.deepPurple,
-                                                      side: const BorderSide(color: Colors.deepPurple),
-                                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                                      foregroundColor:
+                                                          appPrimary,
+                                                      side: const BorderSide(
+                                                        color: appPrimary,
+                                                      ),
+                                                      shape: RoundedRectangleBorder(
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              12,
+                                                            ),
+                                                      ),
                                                     ),
                                                     child: const Text('Cancel'),
                                                   ),
                                                   ElevatedButton(
-                                                    onPressed: () => Navigator.pop(ctx2, true),
+                                                    onPressed: () =>
+                                                        Navigator.pop(
+                                                          ctx2,
+                                                          true,
+                                                        ),
                                                     style: ElevatedButton.styleFrom(
-                                                      backgroundColor: Colors.red,
-                                                      foregroundColor: Colors.white,
-                                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                                      backgroundColor:
+                                                          Colors.red,
+                                                      foregroundColor:
+                                                          Colors.white,
+                                                      shape: RoundedRectangleBorder(
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              12,
+                                                            ),
+                                                      ),
                                                     ),
                                                     child: const Text('Delete'),
                                                   ),
@@ -679,31 +840,59 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                             );
                                             if (confirm == true) {
                                               try {
-                                                final client = Supabase.instance.client;
+                                                final client =
+                                                    Supabase.instance.client;
                                                 if (isFolder) {
-                                                  await _deleteFolderRecursively(item.fullPath, item.bucket);
+                                                  await _deleteFolderRecursively(
+                                                    item.fullPath,
+                                                    item.bucket,
+                                                  );
                                                   // --- Add edit log ---
-                                                  await logEditEvent('Deleted folder "${item.fullPath}" in bucket "${item.bucket}"');
+                                                  await logEditEvent(
+                                                    'Deleted folder "${item.fullPath}" in bucket "${item.bucket}"',
+                                                  );
                                                 } else {
-                                                  await client.storage.from(item.bucket).remove([item.fullPath]);
+                                                  await client.storage
+                                                      .from(item.bucket)
+                                                      .remove([item.fullPath]);
                                                   // --- Add edit log ---
-                                                  await logEditEvent( 'Deleted file "${item.fullPath}" in bucket "${item.bucket}"');
+                                                  await logEditEvent(
+                                                    'Deleted file "${item.fullPath}" in bucket "${item.bucket}"',
+                                                  );
                                                 }
-                                                ScaffoldMessenger.of(context).showSnackBar(
-                                                  SnackBar(content: Text('Deleted "${item.name}"'), backgroundColor: Colors.green),
+                                                ScaffoldMessenger.of(
+                                                  context,
+                                                ).showSnackBar(
+                                                  SnackBar(
+                                                    content: Text(
+                                                      'Deleted "${item.name}"',
+                                                    ),
+                                                    backgroundColor:
+                                                        Colors.green,
+                                                  ),
                                                 );
                                                 setState(() {});
                                                 refreshCurrentFolder(context);
                                               } catch (e) {
-                                                ScaffoldMessenger.of(context).showSnackBar(
-                                                  SnackBar(content: Text('Delete failed: $e'), backgroundColor: Colors.red),
+                                                ScaffoldMessenger.of(
+                                                  context,
+                                                ).showSnackBar(
+                                                  SnackBar(
+                                                    content: Text(
+                                                      'Delete failed: $e',
+                                                    ),
+                                                    backgroundColor: Colors.red,
+                                                  ),
                                                 );
                                               }
                                             }
                                           },
                                         ),
                                         ListTile(
-                                          leading: const Icon(Icons.drive_file_rename_outline, color: Colors.deepPurple),
+                                          leading: const Icon(
+                                            Icons.drive_file_rename_outline,
+                                            color: appPrimary,
+                                          ),
                                           title: const Text('Rename'),
                                           onTap: () async {
                                             Navigator.pop(ctx);
@@ -720,138 +909,183 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                       child: Container(
                         margin: const EdgeInsets.symmetric(vertical: 10),
                         decoration: _cardDecoration(
-                          color: isFolder ? Colors.deepPurple.withOpacity(0.08) : null,
+                          color: isFolder ? appPrimary.withOpacity(0.08) : null,
                           selected: selected,
                         ),
-                        child: ListTile(
-                          leading: Container(
-                            decoration: BoxDecoration(
-                              color: Colors.deepPurple.withOpacity(0.40),
-                              borderRadius: BorderRadius.circular(12),
+                        child: Material(
+                          color: Colors.transparent,
+                          borderRadius: BorderRadius.circular(16),
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            leading: Container(
+                              decoration: BoxDecoration(
+                                color: appPrimary.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              padding: const EdgeInsets.all(6),
+                              child: Icon(
+                                isFolder
+                                    ? Icons.folder
+                                    : Icons.insert_drive_file,
+                                color: appPrimary,
+                                size: isFolder ? 28 : 24,
+                              ),
                             ),
-                            padding: const EdgeInsets.all(6),
-                            child: Icon(
-                              isFolder ? Icons.folder : Icons.insert_drive_file,
-                              color: Colors.white,
-                              size: isFolder ? 32 : 28,
+                            title: Text(
+                              item.name,
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: Theme.of(context).colorScheme.onSurface,
+                                letterSpacing: 0.2,
+                              ),
+                              softWrap: true,
+                              maxLines: null,
                             ),
-                          ),
-                          title: Text(
-                            item.name,
-                            style: TextStyle(
-                              fontSize: 16,
-                              color: isFolder ? Colors.white : Colors.deepPurple,
-                              letterSpacing: 0.2,
-                            ),
-                            softWrap: true,
-                            maxLines: null,
-                          ),
-                          onTap: _selectionMode
-                              ? () {
-                                  setState(() {
-                                    if (_selectedItems.contains(item.fullPath)) {
-                                      _selectedItems.remove(item.fullPath);
-                                    } else {
-                                      _selectedItems.add(item.fullPath);
-                                    }
-                                  });
-                                }
-                              : (isFolder
-                                  ? () => _navigateToFolder(item.fullPath, item.name, item.bucket)
-                                  : () {
-                                      final fileUrl = buildFileUrl(item.bucket, item.fullPath);
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => OtherViewer(url: fileUrl, name: item.name),
-                                        ),
-                                      );
-                                    }),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (isFolder)
-                                FutureBuilder<int>(
-                                  future: getFolderItemCount(context, item),
-                                  builder: (context, snapshot) {
-                                    if (!snapshot.hasData) {
-                                      return const SizedBox(
-                                        width: 28,
-                                        height: 22,
-                                        child: Center(
-                                          child: SizedBox(
-                                            width: 14,
-                                            height: 14,
-                                            child: CircularProgressIndicator(strokeWidth: 2),
+                            onTap: _selectionMode
+                                ? () {
+                                    setState(() {
+                                      if (_selectedItems.contains(
+                                        item.fullPath,
+                                      )) {
+                                        _selectedItems.remove(item.fullPath);
+                                      } else {
+                                        _selectedItems.add(item.fullPath);
+                                      }
+                                    });
+                                  }
+                                : (isFolder
+                                      ? () => _navigateToFolder(
+                                          item.fullPath,
+                                          item.name,
+                                          item.bucket,
+                                        )
+                                      : () {
+                                          final fileUrl = buildFileUrl(
+                                            item.bucket,
+                                            item.fullPath,
+                                          );
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => OtherViewer(
+                                                url: fileUrl,
+                                                name: item.name,
+                                              ),
+                                            ),
+                                          );
+                                        }),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (isFolder)
+                                  FutureBuilder<int>(
+                                    future: getFolderItemCount(context, item),
+                                    builder: (context, snapshot) {
+                                      if (snapshot.hasError) {
+                                        return Tooltip(
+                                          message: snapshot.error.toString(),
+                                          child: Icon(
+                                            Icons.error_outline,
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.error,
                                           ),
-                                        ),
-                                      );
-                                    }
-                                    return Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: Colors.deepPurple,
-                                        borderRadius: BorderRadius.circular(10),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: Colors.black.withOpacity(0.08),
-                                            blurRadius: 4,
-                                            offset: const Offset(0, 2),
+                                        );
+                                      }
+                                      if (!snapshot.hasData) {
+                                        return const SizedBox(
+                                          width: 28,
+                                          height: 22,
+                                          child: Center(
+                                            child: SizedBox(
+                                              width: 14,
+                                              height: 14,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            ),
                                           ),
-                                        ],
-                                      ),
-                                      child: Text(
-                                        '${snapshot.data}',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 16,
+                                        );
+                                      }
+                                      return Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 2,
                                         ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              // Add download button for files (same position as folder count)
-                              if (!isFolder)
-                                Material(
-                                  color: Colors.transparent,
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(24),
-                                    onTap: () => downloadFile(context, item),
-                                    child: Tooltip(
-                                      message: 'Download',
-                                      child: Container(
-                                        padding: const EdgeInsets.all(8),
                                         decoration: BoxDecoration(
-                                          color: Colors.green.withOpacity(0.15),
-                                          borderRadius: BorderRadius.circular(24),
+                                          color: appPrimary,
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black.withOpacity(
+                                                0.08,
+                                              ),
+                                              blurRadius: 4,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ],
                                         ),
-                                        child: const Icon(
-                                          Icons.download_for_offline_rounded,
-                                          color: Colors.green,
-                                          size: 28,
+                                        child: Text(
+                                          '${snapshot.data}',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 16,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                // Add download button for files (same position as folder count)
+                                if (!isFolder)
+                                  Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(24),
+                                      onTap: () => downloadFile(context, item),
+                                      child: Tooltip(
+                                        message: 'Download',
+                                        child: Container(
+                                          padding: const EdgeInsets.all(8),
+                                          decoration: BoxDecoration(
+                                            color: Colors.green.withOpacity(
+                                              0.15,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              24,
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.download_for_offline_rounded,
+                                            color: Colors.green,
+                                            size: 28,
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              if (_selectionMode)
-                                Checkbox(
-                                  value: selected,
-                                  onChanged: (val) {
-                                    setState(() {
-                                      if (val == true) {
-                                        _selectedItems.add(item.fullPath);
-                                      } else {
-                                        _selectedItems.remove(item.fullPath);
-                                      }
-                                    });
-                                  },
-                                ),
-                            ],
+                                if (_selectionMode)
+                                  Checkbox(
+                                    value: selected,
+                                    onChanged: (val) {
+                                      setState(() {
+                                        if (val == true) {
+                                          _selectedItems.add(item.fullPath);
+                                        } else {
+                                          _selectedItems.remove(item.fullPath);
+                                        }
+                                      });
+                                    },
+                                  ),
+                              ],
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            hoverColor: appPrimary.withOpacity(0.07),
                           ),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                          hoverColor: Colors.deepPurple.withOpacity(0.07),
                         ),
                       ),
                     );
@@ -867,13 +1101,26 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
 
   // --- Widget to show search results ---
   Widget _buildSearchResults() {
+    if (_searchError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            _searchError!,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ),
+      );
+    }
     if (_searchStreamController == null) {
       return const SizedBox.shrink();
     }
     return StreamBuilder<FolderFile>(
       stream: _searchStreamController!.stream,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting && _searchResults.isEmpty) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            _searchResults.isEmpty) {
           return const Center(child: CircularProgressIndicator());
         }
         // Only add new unique results
@@ -884,10 +1131,14 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
           }
         }
         if (_searchResults.isEmpty && !_isSearchLoading) {
-          return const Center(
+          return Center(
             child: Text(
               'No results found.',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Colors.white),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           );
         }
@@ -910,7 +1161,9 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                           showModalBottomSheet(
                             context: context,
                             shape: const RoundedRectangleBorder(
-                              borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(18),
+                              ),
                             ),
                             builder: (ctx) {
                               return SafeArea(
@@ -918,7 +1171,10 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     ListTile(
-                                      leading: const Icon(Icons.select_all, color: Colors.deepPurple),
+                                      leading: const Icon(
+                                        Icons.select_all,
+                                        color: appPrimary,
+                                      ),
                                       title: const Text('Select More'),
                                       onTap: () {
                                         Navigator.pop(ctx);
@@ -929,7 +1185,10 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                       },
                                     ),
                                     ListTile(
-                                      leading: const Icon(Icons.delete, color: Colors.red),
+                                      leading: const Icon(
+                                        Icons.delete,
+                                        color: Colors.red,
+                                      ),
                                       title: const Text('Delete'),
                                       onTap: () async {
                                         Navigator.pop(ctx);
@@ -937,37 +1196,69 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                           context: context,
                                           builder: (ctx2) => AlertDialog(
                                             shape: RoundedRectangleBorder(
-                                              borderRadius: BorderRadius.circular(18),
+                                              borderRadius:
+                                                  BorderRadius.circular(18),
                                             ),
                                             backgroundColor: Colors.white,
                                             title: Row(
                                               children: const [
-                                                Icon(Icons.delete, color: Colors.red, size: 28),
+                                                Icon(
+                                                  Icons.delete,
+                                                  color: Colors.red,
+                                                  size: 28,
+                                                ),
                                                 SizedBox(width: 10),
-                                                Text('Delete', style: TextStyle(color: Colors.deepPurple, fontWeight: FontWeight.bold)),
+                                                Text(
+                                                  'Delete',
+                                                  style: TextStyle(
+                                                    color: appPrimary,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
                                               ],
                                             ),
                                             content: Text(
                                               'Are you sure you want to delete "${item.name}"?',
-                                              style: const TextStyle(fontSize: 16, color: Colors.black87),
+                                              style: const TextStyle(
+                                                fontSize: 16,
+                                                color: Colors.black87,
+                                              ),
                                             ),
-                                            actionsPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                            actionsPadding:
+                                                const EdgeInsets.symmetric(
+                                                  horizontal: 12,
+                                                  vertical: 8,
+                                                ),
                                             actions: [
                                               OutlinedButton(
-                                                onPressed: () => Navigator.pop(ctx2, false),
+                                                onPressed: () =>
+                                                    Navigator.pop(ctx2, false),
                                                 style: OutlinedButton.styleFrom(
-                                                  foregroundColor: Colors.deepPurple,
-                                                  side: const BorderSide(color: Colors.deepPurple),
-                                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                                  foregroundColor: appPrimary,
+                                                  side: const BorderSide(
+                                                    color: appPrimary,
+                                                  ),
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          12,
+                                                        ),
+                                                  ),
                                                 ),
                                                 child: const Text('Cancel'),
                                               ),
                                               ElevatedButton(
-                                                onPressed: () => Navigator.pop(ctx2, true),
+                                                onPressed: () =>
+                                                    Navigator.pop(ctx2, true),
                                                 style: ElevatedButton.styleFrom(
                                                   backgroundColor: Colors.red,
                                                   foregroundColor: Colors.white,
-                                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          12,
+                                                        ),
+                                                  ),
                                                 ),
                                                 child: const Text('Delete'),
                                               ),
@@ -976,32 +1267,59 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                         );
                                         if (confirm == true) {
                                           try {
-                                            final client = Supabase.instance.client;
+                                            final client =
+                                                Supabase.instance.client;
                                             if (isFolder) {
-                                              await _deleteFolderRecursively(item.fullPath, item.bucket);
+                                              await _deleteFolderRecursively(
+                                                item.fullPath,
+                                                item.bucket,
+                                              );
                                               // --- Add edit log ---
-                                              await logEditEvent( 'Deleted folder "${item.fullPath}" in bucket "${item.bucket}"');
+                                              await logEditEvent(
+                                                'Deleted folder "${item.fullPath}" in bucket "${item.bucket}"',
+                                              );
                                             } else {
-                                              await client.storage.from(item.bucket).remove([item.fullPath]);
+                                              await client.storage
+                                                  .from(item.bucket)
+                                                  .remove([item.fullPath]);
                                               // --- Add edit log ---
-                                              await logEditEvent( 'Deleted file "${item.fullPath}" in bucket "${item.bucket}"');
+                                              await logEditEvent(
+                                                'Deleted file "${item.fullPath}" in bucket "${item.bucket}"',
+                                              );
                                             }
-                                            ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(content: Text('Deleted "${item.name}"'), backgroundColor: Colors.green),
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  'Deleted "${item.name}"',
+                                                ),
+                                                backgroundColor: Colors.green,
+                                              ),
                                             );
                                             setState(() {
                                               _searchResults.removeAt(idx);
                                             });
                                           } catch (e) {
-                                            ScaffoldMessenger.of(context).showSnackBar(
-                                              SnackBar(content: Text('Delete failed: $e'), backgroundColor: Colors.red),
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  'Delete failed: $e',
+                                                ),
+                                                backgroundColor: Colors.red,
+                                              ),
                                             );
                                           }
                                         }
                                       },
                                     ),
                                     ListTile(
-                                      leading: const Icon(Icons.drive_file_rename_outline, color: Colors.deepPurple),
+                                      leading: const Icon(
+                                        Icons.drive_file_rename_outline,
+                                        color: appPrimary,
+                                      ),
                                       title: const Text('Rename'),
                                       onTap: () async {
                                         Navigator.pop(ctx);
@@ -1018,141 +1336,174 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                   child: Container(
                     margin: const EdgeInsets.symmetric(vertical: 10),
                     decoration: _cardDecoration(
-                      color: isFolder ? Colors.deepPurple.withOpacity(0.08) : null,
+                      color: isFolder ? appPrimary.withOpacity(0.08) : null,
                       selected: selected,
                     ),
-                    child: ListTile(
-                      leading: Container(
-                        decoration: BoxDecoration(
-                          color: Colors.deepPurple.withOpacity(0.40),
-                          borderRadius: BorderRadius.circular(12),
+                    child: Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(16),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        leading: Container(
+                          decoration: BoxDecoration(
+                            color: appPrimary.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(
+                            isFolder ? Icons.folder : Icons.insert_drive_file,
+                            color: appPrimary,
+                            size: isFolder ? 28 : 24,
+                          ),
                         ),
-                        padding: const EdgeInsets.all(6),
-                        child: Icon(
-                          isFolder ? Icons.folder : Icons.insert_drive_file,
-                          color: Colors.white,
-                          size: isFolder ? 32 : 28,
+                        title: Text(
+                          item.name,
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: Theme.of(context).colorScheme.onSurface,
+                            letterSpacing: 0.2,
+                          ),
+                          softWrap: true,
+                          maxLines: null,
                         ),
-                      ),
-                      title: Text(
-                        item.name,
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: isFolder ? Colors.white : Colors.deepPurple,
-                          letterSpacing: 0.2,
-                        ),
-                        softWrap: true,
-                        maxLines: null,
-                      ),
-                      onTap: _selectionMode
-                          ? () {
-                              setState(() {
-                                if (_selectedItems.contains(item.fullPath)) {
-                                  _selectedItems.remove(item.fullPath);
-                                } else {
-                                  _selectedItems.add(item.fullPath);
-                                }
-                              });
-                            }
-                          : (isFolder
-                              ? () {
-                                  _clearSearch();
-                                  _navigateToFolder(item.fullPath, item.name, item.bucket);
-                                }
-                              : () {
-                                  final fileUrl = buildFileUrl(item.bucket, item.fullPath);
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => OtherViewer(url: fileUrl, name: item.name),
-                                    ),
-                                  );
-                                }),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (isFolder)
-                            FutureBuilder<int>(
-                              future: getFolderItemCount(context, item),
-                              builder: (context, snapshot) {
-                                if (!snapshot.hasData) {
-                                  return const SizedBox(
-                                    width: 28,
-                                    height: 22,
-                                    child: Center(
-                                      child: SizedBox(
-                                        width: 14,
-                                        height: 14,
-                                        child: CircularProgressIndicator(strokeWidth: 2),
+                        onTap: _selectionMode
+                            ? () {
+                                setState(() {
+                                  if (_selectedItems.contains(item.fullPath)) {
+                                    _selectedItems.remove(item.fullPath);
+                                  } else {
+                                    _selectedItems.add(item.fullPath);
+                                  }
+                                });
+                              }
+                            : (isFolder
+                                  ? () {
+                                      _clearSearch();
+                                      _navigateToFolder(
+                                        item.fullPath,
+                                        item.name,
+                                        item.bucket,
+                                      );
+                                    }
+                                  : () {
+                                      final fileUrl = buildFileUrl(
+                                        item.bucket,
+                                        item.fullPath,
+                                      );
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => OtherViewer(
+                                            url: fileUrl,
+                                            name: item.name,
+                                          ),
+                                        ),
+                                      );
+                                    }),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (isFolder)
+                              FutureBuilder<int>(
+                                future: getFolderItemCount(context, item),
+                                builder: (context, snapshot) {
+                                  if (snapshot.hasError) {
+                                    return Tooltip(
+                                      message: snapshot.error.toString(),
+                                      child: Icon(
+                                        Icons.error_outline,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.error,
                                       ),
-                                    ),
-                                  );
-                                }
-                                return Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: Colors.deepPurple,
-                                    borderRadius: BorderRadius.circular(10),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withOpacity(0.08),
-                                        blurRadius: 4,
-                                        offset: const Offset(0, 2),
+                                    );
+                                  }
+                                  if (!snapshot.hasData) {
+                                    return const SizedBox(
+                                      width: 28,
+                                      height: 22,
+                                      child: Center(
+                                        child: SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        ),
                                       ),
-                                    ],
-                                  ),
-                                  child: Text(
-                                    '${snapshot.data}',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
+                                    );
+                                  }
+                                  return Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
                                     ),
-                                  ),
-                                );
-                              },
-                            ),
-                          // Add download button for files (same position as folder count)
-                          if (!isFolder)
-                            Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(24),
-                                onTap: () => downloadFile(context, item),
-                                child: Tooltip(
-                                  message: 'Download',
-                                  child: Container(
-                                    padding: const EdgeInsets.all(8),
                                     decoration: BoxDecoration(
-                                      color: Colors.green.withOpacity(0.15),
-                                      borderRadius: BorderRadius.circular(24),
+                                      color: appPrimary,
+                                      borderRadius: BorderRadius.circular(10),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withOpacity(0.08),
+                                          blurRadius: 4,
+                                          offset: const Offset(0, 2),
+                                        ),
+                                      ],
                                     ),
-                                    child: const Icon(
-                                      Icons.download_for_offline_rounded,
-                                      color: Colors.green,
-                                      size: 28,
+                                    child: Text(
+                                      '${snapshot.data}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            // Add download button for files (same position as folder count)
+                            if (!isFolder)
+                              Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(24),
+                                  onTap: () => downloadFile(context, item),
+                                  child: Tooltip(
+                                    message: 'Download',
+                                    child: Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: Colors.green.withOpacity(0.15),
+                                        borderRadius: BorderRadius.circular(24),
+                                      ),
+                                      child: const Icon(
+                                        Icons.download_for_offline_rounded,
+                                        color: Colors.green,
+                                        size: 28,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                          if (_selectionMode)
-                            Checkbox(
-                              value: selected,
-                              onChanged: (val) {
-                                setState(() {
-                                  if (val == true) {
-                                    _selectedItems.add(item.fullPath);
-                                  } else {
-                                    _selectedItems.remove(item.fullPath);
-                                  }
-                                });
-                              },
-                            ),
-                        ],
+                            if (_selectionMode)
+                              Checkbox(
+                                value: selected,
+                                onChanged: (val) {
+                                  setState(() {
+                                    if (val == true) {
+                                      _selectedItems.add(item.fullPath);
+                                    } else {
+                                      _selectedItems.remove(item.fullPath);
+                                    }
+                                  });
+                                },
+                              ),
+                          ],
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        hoverColor: appPrimary.withOpacity(0.07),
                       ),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      hoverColor: Colors.deepPurple.withOpacity(0.07),
                     ),
                   ),
                 );
@@ -1167,9 +1518,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
   // --- Replace the rename dialog and logic with the provided version ---
   Future<void> _showRenameDialog(FolderFile file) async {
     final isFolder = file.isFolder;
-    final oldName = isFolder
-        ? file.name.replaceAll('_folder', '')
-        : file.name;
+    final oldName = isFolder ? file.name.replaceAll('_folder', '') : file.name;
     final controller = TextEditingController(text: oldName);
     final result = await showDialog<String>(
       context: context,
@@ -1184,8 +1533,9 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context, controller.text.trim());
@@ -1200,45 +1550,73 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
     }
   }
 
-  Future<void> _renameItem(FolderFile file, String newName, {required bool isFolder}) async {
+  Future<void> _renameItem(
+    FolderFile file,
+    String newName, {
+    required bool isFolder,
+  }) async {
     setState(() {
       // Optionally show loading indicator
     });
     try {
       if (isFolder) {
         // Ensure _folder suffix
-        final newFolderName = newName.endsWith('_folder') ? newName : '${newName}_folder';
+        final newFolderName = newName.endsWith('_folder')
+            ? newName
+            : '${newName}_folder';
         final oldPath = file.fullPath;
-        final parentPath = oldPath.contains('/') ? oldPath.substring(0, oldPath.lastIndexOf('/')) : '';
-        final newPath = parentPath.isEmpty ? newFolderName : '$parentPath/$newFolderName';
+        final parentPath = oldPath.contains('/')
+            ? oldPath.substring(0, oldPath.lastIndexOf('/'))
+            : '';
+        final newPath = parentPath.isEmpty
+            ? newFolderName
+            : '$parentPath/$newFolderName';
         await _moveFolderRecursively(oldPath, newPath, file.bucket);
         // --- Add edit log ---
-        await logEditEvent('Renamed folder "$oldPath" to "$newPath" in bucket "${file.bucket}"');
+        await logEditEvent(
+          'Renamed folder "$oldPath" to "$newPath" in bucket "${file.bucket}"',
+        );
       } else {
         final oldPath = file.fullPath;
-        final parentPath = oldPath.contains('/') ? oldPath.substring(0, oldPath.lastIndexOf('/')) : '';
+        final parentPath = oldPath.contains('/')
+            ? oldPath.substring(0, oldPath.lastIndexOf('/'))
+            : '';
         final newPath = parentPath.isEmpty ? newName : '$parentPath/$newName';
         await Supabase.instance.client.storage
             .from(file.bucket)
             .move(oldPath, newPath);
         // --- Add edit log ---
-        await logEditEvent( 'Renamed file "$oldPath" to "$newPath" in bucket "${file.bucket}"');
+        await logEditEvent(
+          'Renamed file "$oldPath" to "$newPath" in bucket "${file.bucket}"',
+        );
       }
       refreshCurrentFolder(context);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Renamed successfully!'), backgroundColor: Colors.green),
+        const SnackBar(
+          content: Text('Renamed successfully!'),
+          backgroundColor: Colors.green,
+        ),
       );
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to rename: $e'), backgroundColor: Colors.red),
+        SnackBar(
+          content: Text('Failed to rename: $e'),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }
 
-  Future<void> _moveFolderRecursively(String oldPath, String newPath, String bucket) async {
-    final contents = await Supabase.instance.client.storage
-        .from(bucket)
-        .list(path: oldPath);
+  Future<void> _moveFolderRecursively(
+    String oldPath,
+    String newPath,
+    String bucket,
+  ) async {
+    final contents = await listAllStorageItems(
+      Supabase.instance.client,
+      bucket,
+      oldPath,
+    );
     for (final item in contents) {
       final oldItemPath = '$oldPath/${item.name}';
       final newItemPath = '$newPath/${item.name}';
@@ -1252,17 +1630,22 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
     }
     // Optionally, remove the old folder's .keep file if present
     try {
-      await Supabase.instance.client.storage
-          .from(bucket)
-          .remove(['$oldPath/.keep']);
+      await Supabase.instance.client.storage.from(bucket).remove([
+        '$oldPath/.keep',
+      ]);
     } catch (_) {}
   }
 
   // --- Replace the recursive delete logic for folders ---
-  Future<void> _deleteFolderRecursively(String folderPath, String bucket) async {
-    final contents = await Supabase.instance.client.storage
-        .from(bucket)
-        .list(path: folderPath);
+  Future<void> _deleteFolderRecursively(
+    String folderPath,
+    String bucket,
+  ) async {
+    final contents = await listAllStorageItems(
+      Supabase.instance.client,
+      bucket,
+      folderPath,
+    );
     for (final item in contents) {
       final itemPath = '$folderPath/${item.name}';
       if (item.name.endsWith('_folder')) {
@@ -1270,9 +1653,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
         // Delete the subfolder marker itself
         await Supabase.instance.client.storage.from(bucket).remove([itemPath]);
       } else {
-        await Supabase.instance.client.storage
-            .from(bucket)
-            .remove([itemPath]);
+        await Supabase.instance.client.storage.from(bucket).remove([itemPath]);
       }
     }
     // Remove the folder marker itself
@@ -1280,9 +1661,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
     // Optionally, remove the .keep file if present
     final keepPath = '$folderPath/.keep';
     try {
-      await Supabase.instance.client.storage
-          .from(bucket)
-          .remove([keepPath]);
+      await Supabase.instance.client.storage.from(bucket).remove([keepPath]);
     } catch (_) {}
   }
 
@@ -1292,7 +1671,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
     String bucket,
     String folderPath,
   ) async {
-    final items = await client.storage.from(bucket).list(path: folderPath);
+    final items = await listAllStorageItems(client, bucket, folderPath);
     for (final item in items) {
       final itemPath = '$folderPath/${item.name}';
       final isFolder = item.name.endsWith('_folder');
@@ -1316,25 +1695,14 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
   }
 
   // Add this method to match navigation UI card style
-  BoxDecoration _cardDecoration({Color? color, bool selected = false}) => BoxDecoration(
-    color: selected
-        ? Colors.red.withOpacity(0.18)
-        : (color ?? Colors.white),
-    borderRadius: BorderRadius.circular(18),
-    boxShadow: [
-      BoxShadow(
-        color: Colors.deepPurple.withOpacity(0.10),
-        blurRadius: 14,
-        offset: const Offset(0, 4),
-      ),
-    ],
-    border: Border.all(
-      color: selected
-          ? Colors.red.withOpacity(0.35)
-          : Colors.deepPurple.withOpacity(0.08),
-      width: 1.5,
-    ),
-  );
+  BoxDecoration _cardDecoration({Color? color, bool selected = false}) =>
+      BoxDecoration(
+        color: selected ? appPrimary.withOpacity(0.1) : (color ?? Colors.white),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: selected ? appPrimary.withOpacity(0.45) : appBorder,
+        ),
+      );
 }
 
 // Helper class for navigation stack

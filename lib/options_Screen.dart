@@ -13,34 +13,78 @@ import 'timeTable.dart';
 import 'homeScreen.dart';
 import 'authentications.dart';
 import 'contact_Us.dart'; // Import Contact Us screen
+import 'app_theme.dart';
 
 class OptionsScreen extends StatelessWidget {
-  const OptionsScreen({Key? key}) : super(key: key);
+  const OptionsScreen({super.key});
 
-  Widget _buildOptionButton({
+  Widget _buildFeatureCard({
     required IconData icon,
-    required String label,
+    required String title,
+    required String description,
     required VoidCallback onPressed,
-    Color color = Colors.deepPurple,
   }) {
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton.icon(
-        icon: Icon(icon, size: 32),
-        label: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          child: Text(
-            label,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onPressed,
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: appBorder),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: appPrimary.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: appPrimary, size: 24),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: Color(0xFF172B43),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      description,
+                      style: const TextStyle(
+                        color: Color(0xFF526174),
+                        fontSize: 13,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(
+                Icons.arrow_forward_ios,
+                size: 15,
+                color: Color(0xFF718096),
+              ),
+            ],
           ),
         ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: color,
-          foregroundColor: Colors.white,
-          elevation: 8,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        ),
-        onPressed: onPressed,
       ),
     );
   }
@@ -48,7 +92,7 @@ class OptionsScreen extends StatelessWidget {
   // Add 3-dot menu for feedback/logout and manage messages for admin
   Widget _buildPopupMenu(BuildContext context, {required bool isAdmin}) {
     return PopupMenuButton<String>(
-      icon: const Icon(Icons.more_vert, color: Colors.white),
+      icon: const Icon(Icons.more_vert),
       color: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       onSelected: (value) async {
@@ -179,113 +223,132 @@ class OptionsScreen extends StatelessWidget {
       future: _isAdmin(),
       builder: (context, snapshot) {
         final isAdmin = snapshot.data ?? false;
-        return Stack(
-          children: [
-            // Gradient background that covers the whole screen, including behind the app bar
-            const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFF7F7FD5), Color(0xFF86A8E7), Color(0xFF91EAE4)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-              ),
-            ),
-            Scaffold(
-              extendBodyBehindAppBar: true,
-              backgroundColor: Colors.transparent,
-              appBar: AppBar(
-                title: const Text('Choose an Option'),
-                centerTitle: true,
-                backgroundColor: Colors.deepPurple,
-                foregroundColor: Colors.white,
-                elevation: 4,
-                actions: [
-                  _buildPopupMenu(context, isAdmin: isAdmin),
-                ],
-              ),
-              body: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        // Header
-
-                        SizedBox(height: 50,),
-                        const SizedBox(height: 40),
-                        _buildOptionButton(
-                          icon: Icons.book,
-                          label: 'See Subjects',
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const PastPaperHomeScreen()),
-                            );
-                          },
-                        ),
-
-                        const SizedBox(height: 24),
-                        _buildOptionButton(
-                          icon: Icons.calculate,
-                          label: 'Calculate SGPA',
-                          color: Colors.green,
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const SgpaCalculatorScreen()),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 24),
-                        _buildOptionButton(
-                          icon: Icons.calculate_outlined,
-                          label: 'Calculate CGPA',
-                          color: Colors.blue,
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const CgpaCalculatorScreen()),
-                            );
-
-                        },
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Choose an Option'),
+            actions: [_buildPopupMenu(context, isAdmin: isAdmin)],
+          ),
+          body: SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 640 ? 2 : 1;
+                final featureCards = <Widget>[
+                  _buildFeatureCard(
+                    icon: Icons.menu_book_outlined,
+                    title: 'See Subjects',
+                    description: 'Browse subjects and past papers',
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const PastPaperHomeScreen(),
                       ),
-                      const SizedBox(height: 24),
-                        _buildOptionButton(
-                          icon: Icons.flag,
-                          label: 'Target CGPA Calculator',
-                          color: Colors.purple,
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const TargetCgpaCalculatorScreen()),
-                            );
-                          },
-                        ),
-
-                      const SizedBox(height: 24),
-                        _buildOptionButton(
-                          icon: Icons.schedule,
-                          label: 'See Time Table',
-                          color: Colors.orange,
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const TimeTableScreen()),
-                            );
-                          },
-                        ),
-                        // Remove the old Manage Messages button from here
-                      ],
                     ),
                   ),
-                ),
-              ),
+                  _buildFeatureCard(
+                    icon: Icons.calculate_outlined,
+                    title: 'Calculate SGPA',
+                    description: 'Estimate your semester GPA',
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const SgpaCalculatorScreen(),
+                      ),
+                    ),
+                  ),
+                  _buildFeatureCard(
+                    icon: Icons.school_outlined,
+                    title: 'Calculate CGPA',
+                    description: 'Track GPA across semesters',
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const CgpaCalculatorScreen(),
+                      ),
+                    ),
+                  ),
+                  _buildFeatureCard(
+                    icon: Icons.flag_outlined,
+                    title: 'Target CGPA Calculator',
+                    description: 'Plan the SGPA needed for your goal',
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const TargetCgpaCalculatorScreen(),
+                      ),
+                    ),
+                  ),
+                  _buildFeatureCard(
+                    icon: Icons.calendar_month_outlined,
+                    title: 'See Time Table',
+                    description: 'View and manage timetable files',
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const TimeTableScreen(),
+                      ),
+                    ),
+                  ),
+                ];
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 28, 20, 32),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 900),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Study tools',
+                            style: Theme.of(context).textTheme.headlineSmall,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Choose a feature to get started.',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                          const SizedBox(height: 22),
+                          if (columns == 1)
+                            Column(
+                              children: [
+                                for (
+                                  var index = 0;
+                                  index < featureCards.length;
+                                  index++
+                                )
+                                  Padding(
+                                    padding: EdgeInsets.only(
+                                      bottom: index == featureCards.length - 1
+                                          ? 0
+                                          : 12,
+                                    ),
+                                    child: SizedBox(
+                                      width: double.infinity,
+                                      child: featureCards[index],
+                                    ),
+                                  ),
+                              ],
+                            )
+                          else
+                            GridView(
+                              gridDelegate:
+                                  const SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: 2,
+                                    mainAxisSpacing: 12,
+                                    crossAxisSpacing: 12,
+                                    mainAxisExtent: 128,
+                                  ),
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              children: featureCards,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
-          ],
+          ),
         );
       },
     );

@@ -7,7 +7,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'dart:async';
 import 'package:path/path.dart' as p; // <-- Add this import
+import 'app_theme.dart'; // <-- Add this import
 import 'log.dart'; // <-- Add this import
+import 'storage_pagination.dart';
 
 class FolderFile {
   final String name;
@@ -22,7 +24,14 @@ class FolderFile {
   });
 }
 
+typedef StorageFolderListOverride =
+    Future<List<FileObject>> Function(String bucket, String folderPath);
+
 class PastPaperProvider extends ChangeNotifier {
+  PastPaperProvider({StorageFolderListOverride? folderListOverride})
+    : _folderListOverride = folderListOverride;
+
+  final StorageFolderListOverride? _folderListOverride;
   List<FolderFile> _items = [];
   bool _loading = false;
   String? _error;
@@ -63,19 +72,25 @@ class PastPaperProvider extends ChangeNotifier {
       for (final bucket in buckets) {
         _cache[bucket['name'] as String] = {};
         // Limit prefetch to depth 2
-        await _prefetchBucketDepth(bucket['client'] as SupabaseClient, bucket['name'] as String, maxDepth: 1);
+        await _prefetchBucketDepth(
+          bucket['client'] as SupabaseClient,
+          bucket['name'] as String,
+          maxDepth: 1,
+        );
       }
       debugPrint('[DEBUG] Prefetch complete. Cache keys: ${_cache.keys}');
       for (final bucket in _cache.entries) {
-        debugPrint('[DEBUG] Bucket "${bucket.key}" has folders: ${bucket.value.keys}');
+        debugPrint(
+          '[DEBUG] Bucket "${bucket.key}" has folders: ${bucket.value.keys}',
+        );
       }
 
       // After prefetch, fetch and set root items for navigation (ensures UI updates)
-      await fetchRootFoldersAndFiles(force: true);
+      await fetchRootFoldersAndFiles();
     } catch (e, stack) {
       debugPrint('[ERROR] Prefetch exception: $e');
       debugPrint('[ERROR] Stack trace: $stack');
-      _error = 'Failed to fetch files/folders. Please check your internet connection and try again.';
+      _error = 'Failed to fetch files/folders: $e';
       _items = [];
       _loading = false;
       notifyListeners();
@@ -83,10 +98,16 @@ class PastPaperProvider extends ChangeNotifier {
   }
 
   // Prefetch with depth limit
-  Future<void> _prefetchBucketDepth(SupabaseClient client, String bucketName, {int maxDepth = 1}) async {
+  Future<void> _prefetchBucketDepth(
+    SupabaseClient client,
+    String bucketName, {
+    int maxDepth = 1,
+  }) async {
     _cache[bucketName] = {};
     await _recursivePrefetchDepth(client, bucketName, '', 0, maxDepth);
-    debugPrint('[DEBUG] Finished prefetch for bucket "$bucketName". Folder count: ${_cache[bucketName]?.length}');
+    debugPrint(
+      '[DEBUG] Finished prefetch for bucket "$bucketName". Folder count: ${_cache[bucketName]?.length}',
+    );
     notifyListeners();
   }
 
@@ -98,13 +119,23 @@ class PastPaperProvider extends ChangeNotifier {
     int currentDepth,
     int maxDepth,
   ) async {
-    debugPrint('[DEBUG] Fetching folder: bucket="$bucket", path="$folderPath", depth=$currentDepth');
+    debugPrint(
+      '[DEBUG] Fetching folder: bucket="$bucket", path="$folderPath", depth=$currentDepth',
+    );
     final items = await _fetchFolder(client, bucket, folderPath);
-    debugPrint('[DEBUG] Folder "$folderPath" in bucket "$bucket" has ${items.length} items.');
+    debugPrint(
+      '[DEBUG] Folder "$folderPath" in bucket "$bucket" has ${items.length} items.',
+    );
     _cache[bucket]![folderPath] = items;
     if (currentDepth < maxDepth) {
       for (final item in items.where((f) => f.isFolder)) {
-        await _recursivePrefetchDepth(client, bucket, item.fullPath, currentDepth + 1, maxDepth);
+        await _recursivePrefetchDepth(
+          client,
+          bucket,
+          item.fullPath,
+          currentDepth + 1,
+          maxDepth,
+        );
       }
     }
   }
@@ -113,23 +144,39 @@ class PastPaperProvider extends ChangeNotifier {
     // Recursively prefetch all folders/files
     _cache[bucketName] = {};
     await _recursivePrefetch(client, bucketName, '');
-    debugPrint('[DEBUG] Finished prefetch for bucket "$bucketName". Folder count: ${_cache[bucketName]?.length}');
+    debugPrint(
+      '[DEBUG] Finished prefetch for bucket "$bucketName". Folder count: ${_cache[bucketName]?.length}',
+    );
     notifyListeners();
   }
 
   // Recursively prefetch all folders/files in a bucket (covers the entire project tree)
-  Future<void> _recursivePrefetch(SupabaseClient client, String bucket, String folderPath) async {
+  Future<void> _recursivePrefetch(
+    SupabaseClient client,
+    String bucket,
+    String folderPath,
+  ) async {
     debugPrint('[DEBUG] Fetching folder: bucket="$bucket", path="$folderPath"');
     final items = await _fetchFolder(client, bucket, folderPath);
-    debugPrint('[DEBUG] Folder "$folderPath" in bucket "$bucket" has ${items.length} items.');
+    debugPrint(
+      '[DEBUG] Folder "$folderPath" in bucket "$bucket" has ${items.length} items.',
+    );
     _cache[bucket]![folderPath] = items;
     for (final item in items.where((f) => f.isFolder)) {
       await _recursivePrefetch(client, bucket, item.fullPath);
     }
   }
 
-  Future<List<FolderFile>> _fetchFolder(SupabaseClient client, String bucket, String folderPath) async {
-    final response = await client.storage.from(bucket).list(path: folderPath);
+  Future<List<FolderFile>> _fetchFolder(
+    SupabaseClient client,
+    String bucket,
+    String folderPath,
+  ) async {
+    final response = await _listStorageFolder(
+      bucket,
+      folderPath,
+      client: client,
+    );
     final List<FolderFile> items = [];
     for (final item in response) {
       final rawName = item.name;
@@ -144,31 +191,55 @@ class PastPaperProvider extends ChangeNotifier {
         isFolder = item.metadata == null && !rawName.contains('.');
       }
       final fullPath = folderPath.isEmpty ? rawName : '$folderPath/$rawName';
-      items.add(FolderFile(
-        name: displayName,
-        isFolder: isFolder,
-        bucket: bucket,
-        fullPath: fullPath,
-      ));
+      items.add(
+        FolderFile(
+          name: displayName,
+          isFolder: isFolder,
+          bucket: bucket,
+          fullPath: fullPath,
+        ),
+      );
     }
     // No filtering: both folders and files are included
     return items;
   }
 
+  Future<List<FileObject>> _listStorageFolder(
+    String bucket,
+    String folderPath, {
+    SupabaseClient? client,
+  }) {
+    final override = _folderListOverride;
+    if (override != null) return override(bucket, folderPath);
+
+    return listAllStorageItems(
+      client ?? Supabase.instance.client,
+      bucket,
+      folderPath,
+    );
+  }
+
   // Only show real folders/files at root
   List<FolderFile>? getFolderItems(String folderPath, String? bucket) {
-    final usedBucket = (bucket == null || bucket.isEmpty) ? 'pastpapers' : bucket;
+    final usedBucket = (bucket == null || bucket.isEmpty)
+        ? 'pastpapers'
+        : bucket;
     return _cache[usedBucket]?[folderPath];
   }
 
   // Fetch root folders/files for a specific bucket (default: null = show main bucket at root)
-  Future<void> fetchRootFoldersAndFiles({String? bucket, bool force = false}) async {
+  Future<void> fetchRootFoldersAndFiles({
+    String? bucket,
+    bool force = false,
+  }) async {
     _loading = true;
     _error = null;
     notifyListeners();
 
     try {
-      final mainBucket = (bucket == null || bucket.isEmpty) ? 'pastpapers' : bucket;
+      final mainBucket = (bucket == null || bucket.isEmpty)
+          ? 'pastpapers'
+          : bucket;
       final client = Supabase.instance.client;
       bool cacheEmpty = (_cache[mainBucket]?[''] == null);
 
@@ -183,7 +254,7 @@ class PastPaperProvider extends ChangeNotifier {
       _currentBucket = mainBucket;
       _currentPath = '';
     } catch (e) {
-      _error = 'Failed to fetch files/folders. Please check your internet connection and try again.';
+      _error = 'Failed to fetch files/folders: $e';
       _items = [];
     }
 
@@ -192,13 +263,19 @@ class PastPaperProvider extends ChangeNotifier {
   }
 
   // Fetch folder contents (from cache if available)
-  Future<void> fetchFolderContents(String? bucket, String folderPath, {bool force = false}) async {
+  Future<void> fetchFolderContents(
+    String? bucket,
+    String folderPath, {
+    bool force = false,
+  }) async {
     _loading = true;
     _error = null;
     notifyListeners();
 
     try {
-      final usedBucket = (bucket == null || bucket.isEmpty) ? 'pastpapers' : bucket;
+      final usedBucket = (bucket == null || bucket.isEmpty)
+          ? 'pastpapers'
+          : bucket;
       final cached = _cache[usedBucket]?[folderPath];
       if (cached != null && !force) {
         _items = cached;
@@ -212,7 +289,7 @@ class PastPaperProvider extends ChangeNotifier {
       _currentBucket = usedBucket;
       _currentPath = folderPath;
     } catch (e) {
-      _error = 'Failed to fetch files/folders. Please check your internet connection and try again.';
+      _error = 'Failed to fetch files/folders: $e';
       _items = [];
     }
     _loading = false;
@@ -230,33 +307,43 @@ class PastPaperProvider extends ChangeNotifier {
     if (query.trim().isEmpty) return [];
     final lowerQuery = query.toLowerCase();
     final List<FolderFile> results = [];
-    final client = Supabase.instance.client;
     // Only using 'pastpapers' bucket as per app logic
-    await _searchFolderRecursive(client, 'pastpapers', '', lowerQuery, results);
+    await _searchFolderRecursive('pastpapers', '', lowerQuery, results);
     return results;
   }
 
   /// Stream search: emits FolderFile as soon as found (for improved UI)
-  Future<void> searchAllRealtimeStream(String query, StreamController<FolderFile> controller) async {
+  Future<void> searchAllRealtimeStream(
+    String query,
+    StreamController<FolderFile> controller,
+  ) async {
     if (query.trim().isEmpty) {
       controller.close();
       return;
     }
     final lowerQuery = query.toLowerCase();
-    final client = Supabase.instance.client;
-    await _searchFolderRecursiveStream(client, 'pastpapers', '', lowerQuery, controller);
+    try {
+      await _searchFolderRecursiveStream(
+        'pastpapers',
+        '',
+        lowerQuery,
+        controller,
+      );
+    } catch (error) {
+      await controller.close();
+      rethrow;
+    }
     await controller.close();
   }
 
   // Helper: recursively search folders/files in Supabase storage
   Future<void> _searchFolderRecursive(
-    SupabaseClient client,
     String bucket,
     String folderPath,
     String lowerQuery,
     List<FolderFile> results,
   ) async {
-    final response = await client.storage.from(bucket).list(path: folderPath);
+    final response = await _listStorageFolder(bucket, folderPath);
     for (final item in response) {
       final rawName = item.name;
       if (rawName == '.keep' || rawName == '.emptyFolderPlaceholder') continue;
@@ -270,28 +357,32 @@ class PastPaperProvider extends ChangeNotifier {
       }
       final fullPath = folderPath.isEmpty ? rawName : '$folderPath/$rawName';
       if (displayName.toLowerCase().contains(lowerQuery)) {
-        results.add(FolderFile(
-          name: displayName,
-          isFolder: isFolder,
-          bucket: bucket,
-          fullPath: fullPath,
-        ));
+        results.add(
+          FolderFile(
+            name: displayName,
+            isFolder: isFolder,
+            bucket: bucket,
+            fullPath: fullPath,
+          ),
+        );
       }
       if (isFolder) {
-        await _searchFolderRecursive(client, bucket, fullPath, lowerQuery, results);
+        await _searchFolderRecursive(bucket, fullPath, lowerQuery, results);
       }
     }
   }
 
   Future<void> _searchFolderRecursiveStream(
-    SupabaseClient client,
     String bucket,
     String folderPath,
     String lowerQuery,
     StreamController<FolderFile> controller,
   ) async {
-    final response = await client.storage.from(bucket).list(path: folderPath);
+    if (controller.isClosed) return;
+    final response = await _listStorageFolder(bucket, folderPath);
+    if (controller.isClosed) return;
     for (final item in response) {
+      if (controller.isClosed) return;
       final rawName = item.name;
       if (rawName == '.keep' || rawName == '.emptyFolderPlaceholder') continue;
       bool isFolder = false;
@@ -304,15 +395,22 @@ class PastPaperProvider extends ChangeNotifier {
       }
       final fullPath = folderPath.isEmpty ? rawName : '$folderPath/$rawName';
       if (displayName.toLowerCase().contains(lowerQuery)) {
-        controller.add(FolderFile(
-          name: displayName,
-          isFolder: isFolder,
-          bucket: bucket,
-          fullPath: fullPath,
-        ));
+        controller.add(
+          FolderFile(
+            name: displayName,
+            isFolder: isFolder,
+            bucket: bucket,
+            fullPath: fullPath,
+          ),
+        );
       }
       if (isFolder) {
-        await _searchFolderRecursiveStream(client, bucket, fullPath, lowerQuery, controller);
+        await _searchFolderRecursiveStream(
+          bucket,
+          fullPath,
+          lowerQuery,
+          controller,
+        );
       }
     }
   }
@@ -332,7 +430,9 @@ void fetchFolder({
     provider.fetchRootFoldersAndFiles(bucket: usedBucket, force: force);
     provider.currentPath = '';
     provider.currentBucket = usedBucket;
-  } else if (force || folderPath != provider.currentPath || usedBucket != provider.currentBucket) {
+  } else if (force ||
+      folderPath != provider.currentPath ||
+      usedBucket != provider.currentBucket) {
     provider.fetchFolderContents(usedBucket, folderPath, force: force);
     provider.currentPath = folderPath;
     provider.currentBucket = usedBucket;
@@ -343,19 +443,53 @@ void fetchFolder({
 Future<int> getFolderItemCount(BuildContext context, FolderFile folder) async {
   final provider = Provider.of<PastPaperProvider>(context, listen: false);
   final cacheMap = provider.cache[folder.bucket];
-  List<FolderFile>? cachedItems = cacheMap != null ? cacheMap[folder.fullPath] : null;
+  List<FolderFile>? cachedItems = cacheMap != null
+      ? cacheMap[folder.fullPath]
+      : null;
   if (cachedItems != null) {
     // Exclude .keep and .emptyFolderPlaceholder
     return cachedItems
-        .where((item) => item.name != '.keep' && item.name != '.emptyFolderPlaceholder')
+        .where(
+          (item) =>
+              item.name != '.keep' && item.name != '.emptyFolderPlaceholder',
+        )
         .length;
   }
   // If not cached, fetch and filter
   final client = Supabase.instance.client;
-  final items = await client.storage.from(folder.bucket).list(path: folder.fullPath);
+  final items = await listAllStorageItems(
+    client,
+    folder.bucket,
+    folder.fullPath,
+  );
   return items
-      .where((item) => item.name != '.keep' && item.name != '.emptyFolderPlaceholder')
+      .where(
+        (item) =>
+            item.name != '.keep' && item.name != '.emptyFolderPlaceholder',
+      )
       .length;
+}
+
+Future<List<FileObject>> listAllStorageItems(
+  SupabaseClient client,
+  String bucket,
+  String folderPath,
+) {
+  return fetchAllStoragePages<FileObject>(
+    bucket: bucket,
+    path: folderPath,
+    fetchPage: (offset, limit) => client.storage
+        .from(bucket)
+        .list(
+          path: folderPath,
+          searchOptions: SearchOptions(
+            limit: limit,
+            offset: offset,
+            sortBy: const SortBy(column: 'name', order: 'asc'),
+          ),
+        ),
+    itemKey: (item) => item.name,
+  );
 }
 
 // Download logic
@@ -374,7 +508,9 @@ Future<void> downloadFile(BuildContext context, FolderFile file) async {
         builder: (context, setState) {
           Future.microtask(() async {
             try {
-              final response = await client.storage.from(file.bucket).download(file.fullPath);
+              final response = await client.storage
+                  .from(file.bucket)
+                  .download(file.fullPath);
               final fileOut = File(savePath);
               await fileOut.writeAsBytes(response);
               setState(() {
@@ -383,7 +519,10 @@ Future<void> downloadFile(BuildContext context, FolderFile file) async {
             } catch (e) {
               Navigator.pop(context);
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Download failed: $e'), backgroundColor: Colors.red),
+                SnackBar(
+                  content: Text('Download failed: $e'),
+                  backgroundColor: Colors.red,
+                ),
               );
             }
           });
@@ -393,13 +532,19 @@ Future<void> downloadFile(BuildContext context, FolderFile file) async {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Downloading...', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const Text(
+                  'Downloading...',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
                 const SizedBox(height: 16),
                 LinearProgressIndicator(value: progress),
                 const SizedBox(height: 16),
                 Text('${(progress * 100).toStringAsFixed(0)}%'),
                 const SizedBox(height: 16),
-                Text('Saving to: $savePath', style: const TextStyle(fontSize: 13, color: Colors.grey)),
+                Text(
+                  'Saving to: $savePath',
+                  style: const TextStyle(fontSize: 13, color: Colors.grey),
+                ),
                 if (progress == 1.0)
                   Padding(
                     padding: const EdgeInsets.only(top: 16),
@@ -433,9 +578,12 @@ Future<void> showUploadFileDialog({
   final result = await showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: Colors.white,
-      title: const Text('Select File Type', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.deepPurple)),
+      title: const Text(
+        'Select File Type',
+        style: TextStyle(fontWeight: FontWeight.w700, color: appPrimary),
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -443,8 +591,10 @@ Future<void> showUploadFileDialog({
             icon: const Icon(Icons.image, color: Colors.white),
             label: const Text('Image'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.deepPurple,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              backgroundColor: appPrimary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
               minimumSize: const Size.fromHeight(44),
             ),
             onPressed: () => Navigator.pop(ctx, 'image'),
@@ -454,8 +604,10 @@ Future<void> showUploadFileDialog({
             icon: const Icon(Icons.picture_as_pdf, color: Colors.white),
             label: const Text('PDF'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.deepPurple,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              backgroundColor: appPrimary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
               minimumSize: const Size.fromHeight(44),
             ),
             onPressed: () => Navigator.pop(ctx, 'pdf'),
@@ -465,8 +617,10 @@ Future<void> showUploadFileDialog({
             icon: const Icon(Icons.insert_drive_file, color: Colors.white),
             label: const Text('Other File'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.deepPurple,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              backgroundColor: appPrimary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
               minimumSize: const Size.fromHeight(44),
             ),
             onPressed: () => Navigator.pop(ctx, 'other'),
@@ -493,9 +647,12 @@ Future<void> _showImageSourceDialog(
   final source = await showDialog<ImageSource>(
     context: context,
     builder: (ctx) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: Colors.white,
-      title: const Text('Select Image Source', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.deepPurple)),
+      title: const Text(
+        'Select Image Source',
+        style: TextStyle(fontWeight: FontWeight.w700, color: appPrimary),
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -503,8 +660,10 @@ Future<void> _showImageSourceDialog(
             icon: const Icon(Icons.camera_alt, color: Colors.white),
             label: const Text('Camera'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.deepPurple,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              backgroundColor: appPrimary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
               minimumSize: const Size.fromHeight(44),
             ),
             onPressed: () => Navigator.pop(ctx, ImageSource.camera),
@@ -514,8 +673,10 @@ Future<void> _showImageSourceDialog(
             icon: const Icon(Icons.photo_library, color: Colors.white),
             label: const Text('Gallery'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.deepPurple,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              backgroundColor: appPrimary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
               minimumSize: const Size.fromHeight(44),
             ),
             onPressed: () => Navigator.pop(ctx, ImageSource.gallery),
@@ -530,17 +691,25 @@ Future<void> _showImageSourceDialog(
 }
 
 // Prompt user for a new file name (returns null if cancelled)
-Future<String?> promptForFileName(BuildContext context, String originalName) async {
+Future<String?> promptForFileName(
+  BuildContext context,
+  String originalName,
+) async {
   // Use path package to split extension safely
   final ext = p.extension(originalName);
-  final baseName = ext.isNotEmpty ? originalName.substring(0, originalName.length - ext.length) : originalName;
+  final baseName = ext.isNotEmpty
+      ? originalName.substring(0, originalName.length - ext.length)
+      : originalName;
   final controller = TextEditingController(text: baseName);
   return showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: Colors.white,
-      title: const Text('Rename File', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.deepPurple)),
+      title: const Text(
+        'Rename File',
+        style: TextStyle(fontWeight: FontWeight.w700, color: appPrimary),
+      ),
       content: TextField(
         controller: controller,
         decoration: InputDecoration(
@@ -555,9 +724,11 @@ Future<String?> promptForFileName(BuildContext context, String originalName) asy
         OutlinedButton(
           onPressed: () => Navigator.pop(ctx, null),
           style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.deepPurple,
-            side: const BorderSide(color: Colors.deepPurple),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            foregroundColor: appPrimary,
+            side: const BorderSide(color: appBorder),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
           child: const Text('Cancel'),
         ),
@@ -568,9 +739,11 @@ Future<String?> promptForFileName(BuildContext context, String originalName) asy
             Navigator.pop(ctx, '$name$ext');
           },
           style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.deepPurple,
+            backgroundColor: appPrimary,
             foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
           child: const Text('OK'),
         ),
@@ -585,9 +758,12 @@ Future<String?> promptForFolderName(BuildContext context) async {
   return showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: Colors.white,
-      title: const Text('Create Folder', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.deepPurple)),
+      title: const Text(
+        'Create Folder',
+        style: TextStyle(fontWeight: FontWeight.w700, color: appPrimary),
+      ),
       content: TextField(
         controller: controller,
         decoration: InputDecoration(
@@ -601,9 +777,11 @@ Future<String?> promptForFolderName(BuildContext context) async {
         OutlinedButton(
           onPressed: () => Navigator.pop(ctx, null),
           style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.deepPurple,
-            side: const BorderSide(color: Colors.deepPurple),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            foregroundColor: appPrimary,
+            side: const BorderSide(color: appBorder),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
           child: const Text('Cancel'),
         ),
@@ -614,9 +792,11 @@ Future<String?> promptForFolderName(BuildContext context) async {
             Navigator.pop(ctx, name);
           },
           style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.deepPurple,
+            backgroundColor: appPrimary,
             foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
           child: const Text('Create'),
         ),
@@ -636,7 +816,9 @@ Future<void> createFolder({
   if (folderName == null || folderName.trim().isEmpty) return;
 
   final folderObjectName = '${folderName}_folder';
-  final fullPath = folderPath.isEmpty ? folderObjectName : '$folderPath/$folderObjectName';
+  final fullPath = folderPath.isEmpty
+      ? folderObjectName
+      : '$folderPath/$folderObjectName';
 
   // Use correct client for temp bucket
   final client = Supabase.instance.client;
@@ -644,25 +826,39 @@ Future<void> createFolder({
   try {
     // Create a temporary empty file to represent the folder
     final tempDir = Directory.systemTemp;
-    final tempFile = await File('${tempDir.path}/empty_folder_placeholder').create();
+    final tempFile = await File(
+      '${tempDir.path}/empty_folder_placeholder',
+    ).create();
     await tempFile.writeAsBytes([]);
-    await client.storage.from(bucket).upload(
-      fullPath,
-      tempFile,
-      fileOptions: const FileOptions(upsert: false, contentType: 'application/x-empty'),
-    );
+    await client.storage
+        .from(bucket)
+        .upload(
+          fullPath,
+          tempFile,
+          fileOptions: const FileOptions(
+            upsert: false,
+            contentType: 'application/x-empty',
+          ),
+        );
     await tempFile.delete();
     // --- Add edit log ---
-    await logEditEvent( 'Created folder "$folderName" at "$fullPath" in bucket "$bucket"');
+    await logEditEvent(
+      'Created folder "$folderName" at "$fullPath" in bucket "$bucket"',
+    );
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Folder "$folderName" created!'), backgroundColor: Colors.green),
+      SnackBar(
+        content: Text('Folder "$folderName" created!'),
+        backgroundColor: Colors.green,
+      ),
     );
     onCreated();
     refreshCurrentFolder(context);
   } catch (e) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Failed to create folder: ${e.toString().replaceAll('Exception: ', '')}'),
+        content: Text(
+          'Failed to create folder: ${e.toString().replaceAll('Exception: ', '')}',
+        ),
         backgroundColor: Colors.red,
       ),
     );
@@ -675,7 +871,11 @@ void refreshCurrentFolder(BuildContext context) {
   if (provider.currentPath.isEmpty) {
     provider.fetchRootFoldersAndFiles(force: true);
   } else {
-    provider.fetchFolderContents(provider.currentBucket, provider.currentPath, force: true);
+    provider.fetchFolderContents(
+      provider.currentBucket,
+      provider.currentPath,
+      force: true,
+    );
   }
 }
 
@@ -711,9 +911,7 @@ Future<void> _pickAndUploadImage(
             const SizedBox(width: 16),
             Expanded(
               child: Text(
-                progress < 1.0
-                  ? 'Uploading...'
-                  : 'Image uploaded!',
+                progress < 1.0 ? 'Uploading...' : 'Image uploaded!',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
@@ -722,7 +920,7 @@ Future<void> _pickAndUploadImage(
       },
     ),
     behavior: SnackBarBehavior.floating,
-    backgroundColor: Colors.deepPurple,
+    backgroundColor: appPrimary,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     margin: const EdgeInsets.all(16),
   );
@@ -731,13 +929,17 @@ Future<void> _pickAndUploadImage(
   try {
     final client = Supabase.instance.client;
 
-    await client.storage.from(bucket).upload(
-      storagePath,
-      file,
-      fileOptions: const FileOptions(upsert: true),
-    );
+    await client.storage
+        .from(bucket)
+        .upload(
+          storagePath,
+          file,
+          fileOptions: const FileOptions(upsert: true),
+        );
     // --- Add edit log ---
-    await logEditEvent('Uploaded image "$newName" to "$storagePath" in bucket "$bucket"');
+    await logEditEvent(
+      'Uploaded image "$newName" to "$storagePath" in bucket "$bucket"',
+    );
     progressController.value = 1.0;
     await Future.delayed(const Duration(milliseconds: 700));
     scaffold.hideCurrentSnackBar();
@@ -747,7 +949,9 @@ Future<void> _pickAndUploadImage(
         backgroundColor: Colors.green,
         duration: Duration(seconds: 2),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+        ),
         margin: EdgeInsets.all(16),
       ),
     );
@@ -767,7 +971,9 @@ Future<void> _pickAndUploadImage(
         backgroundColor: Colors.red,
         duration: const Duration(seconds: 3),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+        ),
         margin: const EdgeInsets.all(16),
       ),
     );
@@ -780,7 +986,10 @@ Future<void> _pickAndUploadPDF(
   String bucket,
   VoidCallback onUploaded,
 ) async {
-  final result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['pdf']);
+  final result = await FilePicker.platform.pickFiles(
+    type: FileType.custom,
+    allowedExtensions: ['pdf'],
+  );
   if (result == null || result.files.isEmpty) return;
 
   // Ask for new file name
@@ -804,9 +1013,7 @@ Future<void> _pickAndUploadPDF(
             const SizedBox(width: 16),
             Expanded(
               child: Text(
-                progress < 1.0
-                  ? 'Uploading...'
-                  : 'PDF uploaded!',
+                progress < 1.0 ? 'Uploading...' : 'PDF uploaded!',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
@@ -815,7 +1022,7 @@ Future<void> _pickAndUploadPDF(
       },
     ),
     behavior: SnackBarBehavior.floating,
-    backgroundColor: Colors.deepPurple,
+    backgroundColor: appPrimary,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     margin: const EdgeInsets.all(16),
   );
@@ -824,13 +1031,17 @@ Future<void> _pickAndUploadPDF(
   try {
     final client = Supabase.instance.client;
 
-    await client.storage.from(bucket).upload(
-      storagePath,
-      file,
-      fileOptions: const FileOptions(upsert: true),
-    );
+    await client.storage
+        .from(bucket)
+        .upload(
+          storagePath,
+          file,
+          fileOptions: const FileOptions(upsert: true),
+        );
     // --- Add edit log ---
-    await logEditEvent('Uploaded PDF "$newName" to "$storagePath" in bucket "$bucket"');
+    await logEditEvent(
+      'Uploaded PDF "$newName" to "$storagePath" in bucket "$bucket"',
+    );
     progressController.value = 1.0;
     await Future.delayed(const Duration(milliseconds: 700));
     scaffold.hideCurrentSnackBar();
@@ -840,7 +1051,9 @@ Future<void> _pickAndUploadPDF(
         backgroundColor: Colors.green,
         duration: Duration(seconds: 2),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+        ),
         margin: EdgeInsets.all(16),
       ),
     );
@@ -860,7 +1073,9 @@ Future<void> _pickAndUploadPDF(
         backgroundColor: Colors.red,
         duration: const Duration(seconds: 3),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+        ),
         margin: const EdgeInsets.all(16),
       ),
     );
@@ -896,9 +1111,7 @@ Future<void> _pickAndUploadAny(
             const SizedBox(width: 16),
             Expanded(
               child: Text(
-                progress < 1.0
-                  ? 'Uploading...'
-                  : 'File uploaded!',
+                progress < 1.0 ? 'Uploading...' : 'File uploaded!',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
@@ -907,7 +1120,7 @@ Future<void> _pickAndUploadAny(
       },
     ),
     behavior: SnackBarBehavior.floating,
-    backgroundColor: Colors.deepPurple,
+    backgroundColor: appPrimary,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     margin: const EdgeInsets.all(16),
   );
@@ -916,13 +1129,17 @@ Future<void> _pickAndUploadAny(
   try {
     final client = Supabase.instance.client;
 
-    await client.storage.from(bucket).upload(
-      storagePath,
-      file,
-      fileOptions: const FileOptions(upsert: true),
-    );
+    await client.storage
+        .from(bucket)
+        .upload(
+          storagePath,
+          file,
+          fileOptions: const FileOptions(upsert: true),
+        );
     // --- Add edit log ---
-    await logEditEvent( 'Uploaded file "$newName" to "$storagePath" in bucket "$bucket"');
+    await logEditEvent(
+      'Uploaded file "$newName" to "$storagePath" in bucket "$bucket"',
+    );
     progressController.value = 1.0;
     await Future.delayed(const Duration(milliseconds: 700));
     scaffold.hideCurrentSnackBar();
@@ -932,7 +1149,9 @@ Future<void> _pickAndUploadAny(
         backgroundColor: Colors.green,
         duration: Duration(seconds: 2),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+        ),
         margin: EdgeInsets.all(16),
       ),
     );
@@ -952,7 +1171,9 @@ Future<void> _pickAndUploadAny(
         backgroundColor: Colors.red,
         duration: const Duration(seconds: 3),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14))),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+        ),
         margin: const EdgeInsets.all(16),
       ),
     );
@@ -967,7 +1188,9 @@ Future<bool> renameItem({
 }) async {
   final bucket = item.bucket;
   final client = Supabase.instance.client;
-  final parentPath = item.fullPath.contains('/') ? item.fullPath.substring(0, item.fullPath.lastIndexOf('/')) : '';
+  final parentPath = item.fullPath.contains('/')
+      ? item.fullPath.substring(0, item.fullPath.lastIndexOf('/'))
+      : '';
   final newFullPath = parentPath.isEmpty ? newName : '$parentPath/$newName';
 
   try {
@@ -977,41 +1200,66 @@ Future<bool> renameItem({
 
       // Create empty folder marker for new folder
       final tempDir = Directory.systemTemp;
-      final tempFile = await File('${tempDir.path}/empty_folder_placeholder').create();
+      final tempFile = await File(
+        '${tempDir.path}/empty_folder_placeholder',
+      ).create();
       await tempFile.writeAsBytes([]);
-      await client.storage.from(bucket).upload(
-        newFullPath,
-        tempFile,
-        fileOptions: const FileOptions(upsert: false, contentType: 'application/x-empty'),
-      );
+      await client.storage
+          .from(bucket)
+          .upload(
+            newFullPath,
+            tempFile,
+            fileOptions: const FileOptions(
+              upsert: false,
+              contentType: 'application/x-empty',
+            ),
+          );
       await tempFile.delete();
 
       // Recursively delete old folder and its contents
       await _deleteFolderRecursive(client, bucket, item.fullPath);
 
       // --- Add edit log ---
-      await logEditEvent( 'Renamed folder "${item.fullPath}" to "$newFullPath" in bucket "$bucket"');
+      await logEditEvent(
+        'Renamed folder "${item.fullPath}" to "$newFullPath" in bucket "$bucket"',
+      );
     } else {
       // File: copy to new full path, delete old
-      final fileBytes = await client.storage.from(bucket).download(item.fullPath);
+      final fileBytes = await client.storage
+          .from(bucket)
+          .download(item.fullPath);
       // Use a temp file for upload
       final tempDir = Directory.systemTemp;
       final tempFile = await File('${tempDir.path}/temp_rename_file').create();
       await tempFile.writeAsBytes(fileBytes);
-      await client.storage.from(bucket).upload(newFullPath, tempFile, fileOptions: const FileOptions(upsert: true));
+      await client.storage
+          .from(bucket)
+          .upload(
+            newFullPath,
+            tempFile,
+            fileOptions: const FileOptions(upsert: true),
+          );
       await tempFile.delete();
       await client.storage.from(bucket).remove([item.fullPath]);
       // --- Add edit log ---
-      await logEditEvent('Renamed file "${item.fullPath}" to "$newFullPath" in bucket "$bucket"');
+      await logEditEvent(
+        'Renamed file "${item.fullPath}" to "$newFullPath" in bucket "$bucket"',
+      );
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Renamed successfully!'), backgroundColor: Colors.green),
+      SnackBar(
+        content: Text('Renamed successfully!'),
+        backgroundColor: Colors.green,
+      ),
     );
     refreshCurrentFolder(context);
     return true;
   } catch (e) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Rename failed: ${e.toString()}'), backgroundColor: Colors.red),
+      SnackBar(
+        content: Text('Rename failed: ${e.toString()}'),
+        backgroundColor: Colors.red,
+      ),
     );
     return false;
   }
@@ -1024,7 +1272,7 @@ Future<void> _copyFolderRecursive(
   String oldPath,
   String newPath,
 ) async {
-  final items = await client.storage.from(bucket).list(path: oldPath);
+  final items = await listAllStorageItems(client, bucket, oldPath);
   for (final item in items) {
     final oldItemPath = '$oldPath/${item.name}';
     final newItemPath = '$newPath/${item.name}';
@@ -1034,18 +1282,31 @@ Future<void> _copyFolderRecursive(
       await _copyFolderRecursive(client, bucket, oldItemPath, newItemPath);
       // Create empty folder marker for subfolder
       final tempDir = Directory.systemTemp;
-      final tempFile = await File('${tempDir.path}/empty_folder_placeholder').create();
+      final tempFile = await File(
+        '${tempDir.path}/empty_folder_placeholder',
+      ).create();
       await tempFile.writeAsBytes([]);
-      await client.storage.from(bucket).upload(
-        newItemPath,
-        tempFile,
-        fileOptions: const FileOptions(upsert: false, contentType: 'application/x-empty'),
-      );
+      await client.storage
+          .from(bucket)
+          .upload(
+            newItemPath,
+            tempFile,
+            fileOptions: const FileOptions(
+              upsert: false,
+              contentType: 'application/x-empty',
+            ),
+          );
       await tempFile.delete();
     } else {
       // Copy file
       final fileBytes = await client.storage.from(bucket).download(oldItemPath);
-      await client.storage.from(bucket).upload(newItemPath, File.fromRawPath(fileBytes), fileOptions: const FileOptions(upsert: true));
+      await client.storage
+          .from(bucket)
+          .upload(
+            newItemPath,
+            File.fromRawPath(fileBytes),
+            fileOptions: const FileOptions(upsert: true),
+          );
     }
   }
 }
@@ -1056,7 +1317,7 @@ Future<void> _deleteFolderRecursive(
   String bucket,
   String folderPath,
 ) async {
-  final items = await client.storage.from(bucket).list(path: folderPath);
+  final items = await listAllStorageItems(client, bucket, folderPath);
   for (final item in items) {
     final itemPath = '$folderPath/${item.name}';
     final isFolder = item.name.endsWith('_folder');

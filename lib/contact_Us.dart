@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 import 'log.dart';
+import 'app_theme.dart';
 
 class ContactUsScreen extends StatelessWidget {
   const ContactUsScreen({super.key});
@@ -91,24 +92,16 @@ class ContactUsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("About Us"),
-        backgroundColor: Colors.deepPurple,
-        foregroundColor: Colors.white,
-        elevation: 4,
+        title: const Text('About Us'),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
+        padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "📌 Fast Past Papers – About Us",
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: Colors.deepPurple,
-                letterSpacing: 0.5,
-              ),
+              'Fast Past Papers – About Us',
+              style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 18),
             _sectionTitle("Who We Are"),
@@ -149,9 +142,10 @@ class ContactUsScreen extends StatelessWidget {
               style: TextStyle(fontSize: 16, height: 1.5),
             ),
             const SizedBox(height: 16),
-            Row(
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text("📧 Email: ", style: TextStyle(fontSize: 16)),
+                const Text('Email: ', style: TextStyle(fontSize: 16)),
                 GestureDetector(
                   onTap: () => _launchEmail(context),
                   child: Text(
@@ -167,9 +161,10 @@ class ContactUsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
 
-            Row(
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const Text("🔗 LinkedIn: ", style: TextStyle(fontSize: 16)),
+                const Text('LinkedIn: ', style: TextStyle(fontSize: 16)),
                 GestureDetector(
                   onTap: () => _launchLinkedIn(context),
                   child: Text(
@@ -219,7 +214,7 @@ class ContactUsScreen extends StatelessWidget {
       style: const TextStyle(
         fontSize: 19,
         fontWeight: FontWeight.bold,
-        color: Colors.deepPurple,
+        color: appPrimary,
         letterSpacing: 0.2,
       ),
     );
@@ -230,14 +225,8 @@ class ContactUsScreen extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.deepPurpleAccent,
-            blurRadius: 12,
-            offset: Offset(0, 6),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: appBorder),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -247,7 +236,7 @@ class ContactUsScreen extends StatelessWidget {
             style: const TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.bold,
-              color: Colors.deepPurple,
+              color: appPrimary,
               letterSpacing: 0.2,
             ),
           ),

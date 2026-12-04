@@ -7,6 +7,7 @@ import 'options_Screen.dart';
 import 'authentications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'contact_Us.dart';
+import 'app_theme.dart';
 
 class CgpaCalculatorScreen extends StatefulWidget {
   const CgpaCalculatorScreen({Key? key}) : super(key: key);
@@ -15,7 +16,8 @@ class CgpaCalculatorScreen extends StatefulWidget {
   State<CgpaCalculatorScreen> createState() => _CgpaCalculatorScreenState();
 }
 
-class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen> with SingleTickerProviderStateMixin {
+class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen>
+    with SingleTickerProviderStateMixin {
   final List<Semester> _semesters = [Semester(gpa: '')];
   final List<TextEditingController> _controllers = [TextEditingController()];
   double? cgpa;
@@ -28,7 +30,10 @@ class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen> with Single
       duration: const Duration(milliseconds: 700),
       vsync: this,
     );
-    _fadeAnimation = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
+    _fadeAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeInOut,
+    );
     _loadSavedSemesters();
     super.initState();
   }
@@ -53,7 +58,10 @@ class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen> with Single
 
   Future<void> _saveSemesters() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList('cgpa_semesters', _semesters.map((s) => s.gpa).toList());
+    await prefs.setStringList(
+      'cgpa_semesters',
+      _semesters.map((s) => s.gpa).toList(),
+    );
   }
 
   void _addSemester() {
@@ -95,7 +103,9 @@ class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen> with Single
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Please enter valid GPA values (0.0 - 4.0) for all semesters.'),
+            content: Text(
+              'Please enter valid GPA values (0.0 - 4.0) for all semesters.',
+            ),
             backgroundColor: Colors.red,
             behavior: SnackBarBehavior.floating,
           ),
@@ -117,56 +127,37 @@ class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen> with Single
   int get totalSemesters => _semesters.length;
 
   Widget _buildSemesterTile(int index) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Colors.blue.shade50, Colors.deepPurple.shade50],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.deepPurple.withOpacity(0.08),
-            blurRadius: 12,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      margin: const EdgeInsets.symmetric(vertical: 8),
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 6),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
         child: Row(
           children: [
             CircleAvatar(
               radius: 18,
-              backgroundColor: Colors.blue.shade200,
+              backgroundColor: appPrimary.withOpacity(0.1),
               child: Text(
-                "${index + 1}",
+                '${index + 1}',
                 style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
+                  color: appPrimary,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
-              flex: 1,
               child: TextFormField(
                 controller: _controllers[index],
-                decoration: InputDecoration(
+                decoration: const InputDecoration(
                   labelText: 'GPA',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                  helperText: 'Enter a value from 0.0 to 4.0',
                   isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                  errorStyle: const TextStyle(color: Colors.red),
                 ),
-                style: const TextStyle(fontSize: 14),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 onChanged: (value) {
-                  // Prevent negative input
                   if (value.startsWith('-')) return;
                   _semesters[index].gpa = value;
                   _saveSemesters();
@@ -181,18 +172,12 @@ class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen> with Single
                 },
               ),
             ),
-            const SizedBox(width: 6),
             if (_semesters.length > 1)
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(24),
-                  onTap: () => _removeSemester(index),
-                  child: const Padding(
-                    padding: EdgeInsets.all(4),
-                    child: Icon(Icons.delete_outline, color: Colors.red, size: 22),
-                  ),
-                ),
+              IconButton(
+                tooltip: 'Remove semester ${index + 1}',
+                onPressed: () => _removeSemester(index),
+                icon: const Icon(Icons.delete_outline),
+                color: Theme.of(context).colorScheme.error,
               ),
           ],
         ),
@@ -200,41 +185,19 @@ class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen> with Single
     );
   }
 
-  Widget _buildHeader() {
-    return Row(
-      children: [
-        Container(
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(colors: [Colors.blue, Colors.deepPurple]),
-          ),
-          padding: const EdgeInsets.all(6),
-          child: const Icon(Icons.school, color: Colors.white, size: 32),
-        ),
-        const SizedBox(width: 12),
-        const Text(
-          "CGPA Calculator",
-          style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
-            color: Colors.blue,
-            shadows: [Shadow(color: Colors.white54, blurRadius: 8, offset: Offset(1, 2))],
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildSummaryCard() {
     return Card(
-      color: Colors.blue.shade50,
-      elevation: 3,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 18),
-        child: Text(
-          "Semesters: $totalSemesters",
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        child: Row(
+          children: [
+            const Icon(Icons.calendar_view_month_outlined, color: appPrimary),
+            const SizedBox(width: 10),
+            Text(
+              '$totalSemesters ${totalSemesters == 1 ? 'semester' : 'semesters'}',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ],
         ),
       ),
     );
@@ -248,37 +211,38 @@ class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen> with Single
           opacity: _fadeAnimation.value,
           child: cgpa != null
               ? Card(
-            elevation: 10,
-            color: Colors.green.shade50,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 18),
-              child: Row(
-                children: [
-                  Container(
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(colors: [Colors.green, Colors.lightGreenAccent]),
-                    ),
-                    padding: const EdgeInsets.all(8),
-                    child: const Icon(Icons.emoji_events, color: Colors.white, size: 36),
+                  color: const Color(0xFFEAF5F2),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: const BorderSide(color: Color(0xFFC9E4DC)),
                   ),
-                  const SizedBox(width: 18),
-                  Expanded(
-                    child: Text(
-                      "🎓 Your CGPA: ${cgpa!.toStringAsFixed(2)}",
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.green,
-                        shadows: [Shadow(color: Colors.black12, blurRadius: 8, offset: Offset(1, 2))],
-                      ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 20,
+                      horizontal: 18,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.insights_outlined,
+                          color: appSecondary,
+                          size: 30,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Text(
+                            'Your CGPA: ${cgpa!.toStringAsFixed(2)}',
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              color: appSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            ),
-          )
+                )
               : const SizedBox.shrink(),
         );
       },
@@ -293,9 +257,11 @@ class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen> with Single
       builder: (context, snapshot) {
         final isAdmin = snapshot.data ?? false;
         return PopupMenuButton<String>(
-          icon: const Icon(Icons.more_vert, color: Colors.white),
+          icon: const Icon(Icons.more_vert),
           color: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           onSelected: (value) async {
             if (value == 'feedback') {
               if (user == null || user.isAnonymous) {
@@ -315,7 +281,7 @@ class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen> with Single
               await FirebaseAuth.instance.signOut();
               Navigator.of(context).pushAndRemoveUntil(
                 MaterialPageRoute(builder: (_) => const EmailAuthScreen()),
-                    (route) => false,
+                (route) => false,
               );
             } else if (value == 'manage_messages') {
               showManageMessagesDialog(context);
@@ -412,90 +378,47 @@ class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen> with Single
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        // Gradient background that covers the whole screen, including behind the app bar
-        const Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF7F7FD5), Color(0xFF86A8E7), Color(0xFF91EAE4)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-          ),
-        ),
-        Scaffold(
-          extendBodyBehindAppBar: true,
-          backgroundColor: Colors.transparent,
-          floatingActionButton: ElevatedButton.icon(
-            onPressed: _calculateCGPA,
-            icon: const Icon(Icons.calculate),
-            label: const Text("Calculate CGPA"),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              elevation: 6,
-            ),
-          ),
-          appBar: AppBar(
-            title: const Text("CGPA Calculator"),
-            centerTitle: true,
-            backgroundColor: Colors.transparent,
-            elevation: 0,
-            foregroundColor: Colors.white,
-            actions: [
-              _buildPopupMenu(context),
-            ],
-          ),
-          body: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(18),
+    return Scaffold(
+      floatingActionButton: MediaQuery.viewInsetsOf(context).bottom == 0
+          ? FloatingActionButton.extended(
+              onPressed: _calculateCGPA,
+              icon: const Icon(Icons.calculate_outlined),
+              label: const Text('Calculate'),
+            )
+          : null,
+      appBar: AppBar(
+        title: const Text('CGPA Calculator'),
+        actions: [_buildPopupMenu(context)],
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 96),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildHeader(),
-                  const SizedBox(height: 18),
                   _buildSummaryCard(),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
                   ...List.generate(_semesters.length, _buildSemesterTile),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
-                    child: ElevatedButton.icon(
+                    child: OutlinedButton.icon(
                       onPressed: _addSemester,
-                      icon: const Icon(Icons.add_circle_outline, size: 28),
-                      label: const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 6),
-                        child: Text(
-                          "Add Semester",
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blue,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        elevation: 8,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add Semester'),
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
                   _buildCGPAResult(),
-                  const SizedBox(height: 24),
                 ],
               ),
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }

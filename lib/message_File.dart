@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'app_theme.dart';
 
 Future<void> showStartupMessage(BuildContext context) async {
   try {
@@ -21,7 +22,7 @@ Future<void> showStartupMessage(BuildContext context) async {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 24),
             child: SizedBox(
-              width: 1000,
+              width: double.infinity,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -30,14 +31,14 @@ Future<void> showStartupMessage(BuildContext context) async {
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.bold,
-                      color: Colors.deepPurple,
+                      color: appPrimary,
                       letterSpacing: 0.5,
                     ),
                   ),
                   const SizedBox(height: 18),
                   Card(
                     elevation: 4,
-                    color: Colors.deepPurple.shade50,
+                    color: appPrimary.withOpacity(0.06),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                     ),
@@ -183,7 +184,7 @@ class _ManageMessagesDialogState extends State<ManageMessagesDialog> {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 24),
         child: SizedBox(
-          width: 600,
+          width: double.infinity,
           child: _loading
               ? const Center(child: CircularProgressIndicator())
               : _error != null
@@ -196,14 +197,14 @@ class _ManageMessagesDialogState extends State<ManageMessagesDialog> {
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
-                            color: Colors.deepPurple,
+                            color: appPrimary,
                             letterSpacing: 0.5,
                           ),
                         ),
                         const SizedBox(height: 18),
                         Card(
                           elevation: 4,
-                          color: Colors.deepPurple.shade50,
+                          color: appPrimary.withOpacity(0.06),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
@@ -239,7 +240,7 @@ class _ManageMessagesDialogState extends State<ManageMessagesDialog> {
                                 label: Text(_message == null ? 'Add Message' : 'Update Message'),
                                 onPressed: _addOrUpdateMessage,
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.teal,
+                                  backgroundColor: appSecondary,
                                   foregroundColor: Colors.white,
                                   elevation: 4,
                                   shape: RoundedRectangleBorder(
