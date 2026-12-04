@@ -56,7 +56,7 @@ class OptionsScreen extends StatelessWidget {
                     Text(
                       title,
                       style: const TextStyle(
-                        color: Color(0xFF172B43),
+                        color: appTextPrimary,
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                       ),
@@ -67,7 +67,7 @@ class OptionsScreen extends StatelessWidget {
                     Text(
                       description,
                       style: const TextStyle(
-                        color: Color(0xFF526174),
+                        color: appTextSecondary,
                         fontSize: 13,
                       ),
                       maxLines: 2,
@@ -80,7 +80,7 @@ class OptionsScreen extends StatelessWidget {
               const Icon(
                 Icons.arrow_forward_ios,
                 size: 15,
-                color: Color(0xFF718096),
+                color: appTextMuted,
               ),
             ],
           ),
@@ -103,7 +103,7 @@ class OptionsScreen extends StatelessWidget {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
                   content: Text('You must be signed in to do this action'),
-                  backgroundColor: Colors.red,
+                  backgroundColor: appError,
                   behavior: SnackBarBehavior.floating,
                 ),
               );
@@ -144,7 +144,7 @@ class OptionsScreen extends StatelessWidget {
             value: 'editors',
             child: Row(
               children: const [
-                Icon(Icons.manage_accounts, color: Color(0xFF1976D2)),
+                Icon(Icons.manage_accounts, color: appPrimary),
                 SizedBox(width: 10),
                 Text('Manage Editors'),
               ],
@@ -155,7 +155,7 @@ class OptionsScreen extends StatelessWidget {
             value: 'logs',
             child: Row(
               children: const [
-                Icon(Icons.list_alt, color: Color(0xFF1976D2)),
+                Icon(Icons.list_alt, color: appPrimary),
                 SizedBox(width: 10),
                 Text('View Logs'),
               ],
@@ -166,7 +166,7 @@ class OptionsScreen extends StatelessWidget {
             value: 'manage_messages',
             child: Row(
               children: const [
-                Icon(Icons.message, color: Color(0xFF1976D2)),
+                Icon(Icons.message, color: appPrimary),
                 SizedBox(width: 10),
                 Text('Manage Messages'),
               ],
@@ -176,7 +176,7 @@ class OptionsScreen extends StatelessWidget {
           value: 'feedback',
           child: Row(
             children: const [
-              Icon(Icons.feedback_outlined, color: Color(0xFF1976D2)),
+              Icon(Icons.feedback_outlined, color: appPrimary),
               SizedBox(width: 10),
               Text('Feedback'),
             ],
@@ -186,7 +186,7 @@ class OptionsScreen extends StatelessWidget {
           value: 'logout',
           child: Row(
             children: const [
-              Icon(Icons.logout, color: Color(0xFF1976D2)),
+              Icon(Icons.logout, color: appPrimary),
               SizedBox(width: 10),
               Text('Logout'),
             ],
@@ -196,7 +196,7 @@ class OptionsScreen extends StatelessWidget {
           value: 'about_us',
           child: Row(
             children: const [
-              Icon(Icons.contact_mail, color: Color(0xFF1976D2)),
+              Icon(Icons.contact_mail, color: appPrimary),
               SizedBox(width: 10),
               Text('About us'),
             ],

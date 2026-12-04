@@ -163,6 +163,129 @@ void main() {
       expect(requestedPages, contains('nested_folder:0'));
     },
   );
+
+  test('reuses cached folder listings until forced or invalidated', () async {
+    var requests = 0;
+    final provider = PastPaperProvider(
+      folderListOverride: (_, path) async {
+        requests++;
+        return [_fileObject('item_$requests.pdf')];
+      },
+    );
+
+    final first = await provider.getFolderListing('pastpapers', 'year_folder');
+    final cached = await provider.getFolderListing('pastpapers', 'year_folder');
+    final refreshed = await provider.getFolderListing(
+      'pastpapers',
+      'year_folder',
+      force: true,
+    );
+    provider.invalidateStoragePath('pastpapers', 'year_folder/new.pdf');
+    final invalidated = await provider.getFolderListing(
+      'pastpapers',
+      'year_folder',
+    );
+
+    expect(first.single.name, 'item_1.pdf');
+    expect(cached.single.name, 'item_1.pdf');
+    expect(refreshed.single.name, 'item_2.pdf');
+    expect(invalidated.single.name, 'item_3.pdf');
+    expect(requests, 3);
+  });
+
+  test('coalesces concurrent requests for the same folder', () async {
+    final response = Completer<List<FileObject>>();
+    var requests = 0;
+    final provider = PastPaperProvider(
+      folderListOverride: (_, _) {
+        requests++;
+        return response.future;
+      },
+    );
+
+    final first = provider.getFolderListing('pastpapers', '');
+    final second = provider.getFolderListing('pastpapers', '');
+    expect(requests, 1);
+    response.complete([_fileObject('shared.pdf')]);
+
+    final results = await Future.wait([first, second]);
+    expect(results[0].single.fullPath, 'shared.pdf');
+    expect(results[1].single.fullPath, 'shared.pdf');
+  });
+
+  test('does not cache failed listings', () async {
+    var requests = 0;
+    final provider = PastPaperProvider(
+      folderListOverride: (_, _) async {
+        requests++;
+        if (requests == 1) throw StateError('temporary listing failure');
+        return [_fileObject('retried.pdf')];
+      },
+    );
+
+    await expectLater(
+      provider.getFolderListing('pastpapers', 'folder'),
+      throwsA(isA<StateError>()),
+    );
+    final retried = await provider.getFolderListing('pastpapers', 'folder');
+
+    expect(retried.single.name, 'retried.pdf');
+    expect(requests, 2);
+  });
+
+  test('does not cache invalidated in-flight listings', () async {
+    final oldResponse = Completer<List<FileObject>>();
+    final newResponse = Completer<List<FileObject>>();
+    var requests = 0;
+    final provider = PastPaperProvider(
+      folderListOverride: (_, _) {
+        requests++;
+        if (requests == 1) return oldResponse.future;
+        if (requests == 2) return newResponse.future;
+        throw StateError('A successful fresh result should be cached');
+      },
+    );
+
+    final staleRequest = provider.getFolderListing('pastpapers', 'folder');
+    provider.invalidateFolder('pastpapers', 'folder');
+    final currentRequest = provider.getFolderListing('pastpapers', 'folder');
+    newResponse.complete([_fileObject('current.pdf')]);
+    await currentRequest;
+    oldResponse.complete([_fileObject('stale.pdf')]);
+    await staleRequest;
+
+    final cached = await provider.getFolderListing('pastpapers', 'folder');
+    expect(cached.single.name, 'current.pdf');
+    expect(requests, 2);
+  });
+
+  test('stops recursive search after its query becomes obsolete', () async {
+    final rootResponse = Completer<List<FileObject>>();
+    final requestedPaths = <String>[];
+    final provider = PastPaperProvider(
+      folderListOverride: (_, path) {
+        requestedPaths.add(path);
+        return path.isEmpty
+            ? rootResponse.future
+            : Future.value([_fileObject('needle.pdf')]);
+      },
+    );
+    final controller = StreamController<FolderFile>();
+    final resultsFuture = controller.stream.toList();
+    var isCurrent = true;
+
+    final search = provider.searchAllRealtimeStream(
+      'needle',
+      controller,
+      isCurrent: () => isCurrent,
+    );
+    isCurrent = false;
+    rootResponse.complete([_fileObject('nested_folder')]);
+    await search;
+
+    expect(await resultsFuture, isEmpty);
+    expect(requestedPaths, ['']);
+  });
 }
 
 Future<List<int>> _fetchInts(List<int> source, List<int> requestedOffsets) {

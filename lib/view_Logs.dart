@@ -175,7 +175,7 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                   child: Center(
                     child: Text(
                       'No users found.',
-                      style: TextStyle(color: Colors.grey, fontSize: 16),
+                      style: TextStyle(color: appTextMuted, fontSize: 16),
                     ),
                   ),
                 )
@@ -217,7 +217,7 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                               style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w500,
-                                color: Color(0xFF172B43),
+                                color: appTextPrimary,
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -255,7 +255,6 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
 
   List<Map<String, dynamic>> _filteredLogs(List<Map<String, dynamic>> logs) {
     if (_searchQuery.isEmpty) return logs;
-    logUserEvent('Searched Logs', details: _searchQuery);
     return logs.where((log) {
       final event = (log['Event'] ?? '').toString().toLowerCase();
       final email = (log['Email'] ?? '').toString().toLowerCase();
@@ -327,13 +326,13 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
               const SizedBox(height: 8),
               Text(
                 'Time: ${_formatDateTime(log['Time'])}',
-                style: const TextStyle(color: Colors.grey),
+                style: const TextStyle(color: appTextMuted),
               ),
               const SizedBox(height: 8),
               if (log['id'] != null)
                 Text(
                   'Log ID: ${log['id']}',
-                  style: const TextStyle(fontSize: 13, color: Colors.grey),
+                  style: const TextStyle(fontSize: 13, color: appTextMuted),
                 ),
               // Add more fields if needed
             ],
@@ -388,7 +387,7 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                         onPressed: () => Navigator.pop(context, true),
                         child: const Text(
                           'Delete All',
-                          style: TextStyle(color: Colors.red),
+                          style: TextStyle(color: appError),
                         ),
                       ),
                     ],
@@ -731,6 +730,12 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                   prefixIcon: const Icon(Icons.search),
                 ),
                 onChanged: (v) => setState(() => _searchQuery = v),
+                onSubmitted: (value) {
+                  final query = value.trim();
+                  if (query.isNotEmpty) {
+                    logUserEvent('Searched Logs', details: query);
+                  }
+                },
               ),
               const SizedBox(height: 10),
               // --- Logs list ---
@@ -757,7 +762,7 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                               'No logs found.',
                               style: TextStyle(
                                 fontSize: 18,
-                                color: Color(0xFF526174),
+                                color: appTextSecondary,
                               ),
                             ),
                           ],
@@ -798,7 +803,7 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                                         log['Event'] ?? '',
                                         style: const TextStyle(
                                           fontWeight: FontWeight.bold,
-                                          color: Colors.black87,
+                                          color: appTextPrimary,
                                           fontSize: 17,
                                         ),
                                         maxLines: 1,
@@ -812,14 +817,14 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                                           const Text(
                                             'User: ',
                                             style: TextStyle(
-                                              color: Colors.black87,
+                                              color: appTextPrimary,
                                             ),
                                           ),
                                           Flexible(
                                             child: Text(
                                               log['Email'] ?? '',
                                               style: const TextStyle(
-                                                color: Colors.black87,
+                                                color: appTextPrimary,
                                                 fontWeight: FontWeight.w500,
                                               ),
                                               overflow: TextOverflow.ellipsis,
@@ -837,7 +842,7 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                                           child: Text(
                                             'Details: ${log['Details']}',
                                             style: const TextStyle(
-                                              color: Colors.black87,
+                                              color: appTextPrimary,
                                               fontSize: 14,
                                             ),
                                             overflow: TextOverflow.ellipsis,
@@ -856,7 +861,7 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                                             const Icon(
                                               Icons.access_time,
                                               size: 15,
-                                              color: Colors.grey,
+                                              color: appTextMuted,
                                             ),
                                             const SizedBox(width: 4),
                                             Flexible(
@@ -864,7 +869,7 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                                                 _formatDateTime(log['Time']),
                                                 style: const TextStyle(
                                                   fontSize: 13,
-                                                  color: Colors.grey,
+                                                  color: appTextMuted,
                                                   fontWeight: FontWeight.w500,
                                                 ),
                                                 overflow: TextOverflow.ellipsis,
@@ -882,7 +887,7 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                                   IconButton(
                                     icon: const Icon(
                                       Icons.delete,
-                                      color: Colors.red,
+                                      color: appError,
                                     ),
                                     tooltip: 'Delete Log',
                                     onPressed: () async {
@@ -905,7 +910,7 @@ class _ViewLogsScreenState extends State<ViewLogsScreen> {
                                               child: const Text(
                                                 'Delete',
                                                 style: TextStyle(
-                                                  color: Colors.red,
+                                                  color: appError,
                                                 ),
                                               ),
                                             ),

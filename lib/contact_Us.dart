@@ -28,9 +28,13 @@ class ContactUsScreen extends StatelessWidget {
             TextButton(
               onPressed: () {
                 Navigator.pop(context);
-                Clipboard.setData(const ClipboardData(text: 'l230618@lhr.nu.edu.pk'));
+                Clipboard.setData(
+                  const ClipboardData(text: 'l230618@lhr.nu.edu.pk'),
+                );
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Email address copied to clipboard.')),
+                  const SnackBar(
+                    content: Text('Email address copied to clipboard.'),
+                  ),
                 );
               },
               child: const Text('Copy Email'),
@@ -47,7 +51,8 @@ class ContactUsScreen extends StatelessWidget {
 
   Future<void> _launchLinkedIn(BuildContext context) async {
     await logUserEvent('Clicked LinkedIn', details: 'About us screen');
-    const url = 'https://www.linkedin.com/in/hamza-naveed-3aa01b289?lipi=urn%3Ali%3Apage%3Ad_flagship3_profile_view_base_contact_details%3BshURbEmgS%2BylqPOif7kdjQ%3D%3D';
+    const url =
+        'https://www.linkedin.com/in/hamza-naveed-3aa01b289?lipi=urn%3Ali%3Apage%3Ad_flagship3_profile_view_base_contact_details%3BshURbEmgS%2BylqPOif7kdjQ%3D%3D';
     final uri = Uri.parse(url);
 
     bool launched = false;
@@ -73,7 +78,9 @@ class ContactUsScreen extends StatelessWidget {
                 Navigator.pop(context);
                 Clipboard.setData(const ClipboardData(text: url));
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('LinkedIn URL copied to clipboard.')),
+                  const SnackBar(
+                    content: Text('LinkedIn URL copied to clipboard.'),
+                  ),
                 );
               },
               child: const Text('Copy Link'),
@@ -91,9 +98,7 @@ class ContactUsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('About Us'),
-      ),
+      appBar: AppBar(title: const Text('About Us')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -152,7 +157,7 @@ class ContactUsScreen extends StatelessWidget {
                     "l230618@lhr.nu.edu.pk",
                     style: const TextStyle(
                       fontSize: 16,
-                      color: Colors.blue,
+                      color: appPrimary,
                       decoration: TextDecoration.underline,
                     ),
                   ),
@@ -171,7 +176,7 @@ class ContactUsScreen extends StatelessWidget {
                     "Hamza Naveed",
                     style: const TextStyle(
                       fontSize: 16,
-                      color: Colors.blue,
+                      color: appPrimary,
                       decoration: TextDecoration.underline,
                       fontWeight: FontWeight.w500,
                     ),

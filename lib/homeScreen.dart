@@ -39,12 +39,29 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
   bool _isSearching = false;
   bool _isSearchLoading = false;
   String? _searchError;
-  List<dynamic> _searchResults = [];
+  List<FolderFile> _searchResults = [];
   StreamController<FolderFile>? _searchStreamController;
+  final Set<String> _searchResultPaths = {};
+  Timer? _searchDebounce;
+  int _searchGeneration = 0;
+  late final Future<bool> _canEditFuture;
+  late final Future<bool> _isAdminFuture;
 
   // Selection mode state
   bool _selectionMode = false;
   Set<String> _selectedItems = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _canEditFuture = _canEdit();
+    _isAdminFuture = _isAdmin();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        fetchFolder(context: context, folderPath: '', bucket: 'pastpapers');
+      }
+    });
+  }
 
   Future<bool> _isAdmin() async {
     final user = FirebaseAuth.instance.currentUser;
@@ -119,7 +136,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Only loged in users can send feedback'),
-            backgroundColor: Colors.red,
+            backgroundColor: appError,
           ),
         );
         return;
@@ -142,7 +159,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Only logged-in user can upload files.'),
-            backgroundColor: Colors.red,
+            backgroundColor: appError,
           ),
         );
         return;
@@ -152,7 +169,10 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
         folderPath: _folderPath.value,
         bucket: _bucket.value ?? 'pastpapers',
         onUploaded: () {
-          if (mounted) setState(() {});
+          if (mounted) {
+            setState(() {});
+            _refreshSearchIfActive();
+          }
         },
       );
     } else if (value == 'create_folder' && canCreateFolder) {
@@ -161,7 +181,10 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
         folderPath: _folderPath.value,
         bucket: _bucket.value ?? 'pastpapers',
         onCreated: () {
-          if (mounted) setState(() {});
+          if (mounted) {
+            setState(() {});
+            _refreshSearchIfActive();
+          }
         },
       );
     } else if (value == 'logout') {
@@ -174,34 +197,29 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
   }
 
   void _navigateToFolder(String folderPath, String title, String? bucket) {
-    // Prevent duplicate navigation stack entries
-    if (_navStack.isNotEmpty &&
-        _navStack.last.folderPath == folderPath &&
-        _navStack.last.bucket == (bucket ?? 'pastpapers')) {
-      // Already at this folder, just update UI
-      _folderPath.value = folderPath;
-      _title.value = title;
-      _bucket.value = bucket ?? 'pastpapers';
-      // Fetch folder contents
-      fetchFolder(
-        context: context,
-        folderPath: folderPath,
-        bucket: bucket ?? 'pastpapers',
-        force: true,
+    final usedBucket = bucket ?? 'pastpapers';
+    _navStack
+      ..clear()
+      ..add(_FolderNavState('', 'Past Papers', usedBucket));
+    var parentPath = '';
+    final segments = folderPath.split('/').where((part) => part.isNotEmpty);
+    for (final segment in segments) {
+      parentPath = parentPath.isEmpty ? segment : '$parentPath/$segment';
+      final segmentTitle = segment.endsWith('_folder')
+          ? segment.substring(0, segment.length - '_folder'.length)
+          : segment;
+      _navStack.add(
+        _FolderNavState(
+          parentPath,
+          parentPath == folderPath ? title : segmentTitle,
+          usedBucket,
+        ),
       );
-      return;
     }
-    _navStack.add(_FolderNavState(folderPath, title, bucket ?? 'pastpapers'));
     _folderPath.value = folderPath;
-    _title.value = title;
-    _bucket.value = bucket ?? 'pastpapers';
-    // Fetch folder contents
-    fetchFolder(
-      context: context,
-      folderPath: folderPath,
-      bucket: bucket ?? 'pastpapers',
-      force: true,
-    );
+    _title.value = folderPath.isEmpty ? 'Past Papers' : title;
+    _bucket.value = usedBucket;
+    fetchFolder(context: context, folderPath: folderPath, bucket: usedBucket);
   }
 
   Future<bool> _onWillPop() async {
@@ -216,74 +234,122 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
         context: context,
         folderPath: prev.folderPath,
         bucket: prev.bucket,
-        force: true,
       );
       return false;
     }
     return true;
   }
 
-  void _performSearch(String query) async {
-    final provider = Provider.of<PastPaperProvider>(context, listen: false);
-    _searchStreamController?.close();
-    final controller = StreamController<FolderFile>();
-    _searchStreamController = controller;
-    if (query.trim().isEmpty) {
+  void _performSearch(String query) {
+    _searchDebounce?.cancel();
+    final generation = ++_searchGeneration;
+    final oldController = _searchStreamController;
+    _searchStreamController = null;
+    if (oldController != null) unawaited(oldController.close());
+
+    final normalizedQuery = query.trim().toLowerCase();
+    if (normalizedQuery.isEmpty) {
       setState(() {
         _isSearching = false;
         _isSearchLoading = false;
         _searchError = null;
         _searchResults = [];
+        _searchResultPaths.clear();
       });
       return;
     }
+
     setState(() {
       _isSearching = true;
       _isSearchLoading = true;
       _searchError = null;
       _searchResults = [];
+      _searchResultPaths.clear();
     });
-    // Start streaming search
+
+    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
+      _startSearch(normalizedQuery, generation);
+    });
+  }
+
+  void _startSearch(String query, int generation) {
+    if (!mounted || generation != _searchGeneration) return;
+    final provider = Provider.of<PastPaperProvider>(context, listen: false);
+    final controller = StreamController<FolderFile>();
+    setState(() {
+      _searchStreamController = controller;
+    });
     provider
-        .searchAllRealtimeStream(query, controller)
+        .searchAllRealtimeStream(
+          query,
+          controller,
+          isCurrent: () => mounted && generation == _searchGeneration,
+        )
         .then((_) {
-          if (mounted && identical(_searchStreamController, controller)) {
+          if (mounted && generation == _searchGeneration) {
             setState(() {
               _isSearchLoading = false;
             });
           }
         })
         .catchError((Object error) {
-          controller.close();
-          if (mounted && identical(_searchStreamController, controller)) {
+          if (!controller.isClosed) unawaited(controller.close());
+          if (mounted && generation == _searchGeneration) {
             setState(() {
               _isSearchLoading = false;
               _searchError = 'Search failed: $error';
               _searchResults = [];
+              _searchResultPaths.clear();
             });
           }
         });
   }
 
+  void _retrySearch() => _performSearch(_searchController.text);
+
   void _clearSearch() {
+    _searchDebounce?.cancel();
+    _searchGeneration++;
+    final controller = _searchStreamController;
+    _searchStreamController = null;
+    if (controller != null) unawaited(controller.close());
     _searchController.clear();
-    _searchStreamController?.close();
     setState(() {
       _isSearching = false;
       _isSearchLoading = false;
       _searchError = null;
       _searchResults = [];
+      _searchResultPaths.clear();
     });
+  }
+
+  String _parentFolderLabel(String fullPath) {
+    final segments = fullPath.split('/');
+    if (segments.length < 2) return 'Past Papers';
+    segments.removeLast();
+    return segments
+        .map(
+          (segment) => segment.endsWith('_folder')
+              ? segment.substring(0, segment.length - '_folder'.length)
+              : segment,
+        )
+        .join(' / ');
+  }
+
+  void _refreshSearchIfActive() {
+    if (_isSearching && _searchController.text.trim().isNotEmpty) {
+      _performSearch(_searchController.text);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<bool>(
-      future: _canEdit(),
+      future: _canEditFuture,
       builder: (context, snapshot) {
         final canEdit = snapshot.data ?? false;
         return FutureBuilder<bool>(
-          future: _isAdmin(),
+          future: _isAdminFuture,
           builder: (context, adminSnapshot) {
             final isAdmin = adminSnapshot.data ?? false;
             return ValueListenableBuilder<String>(
@@ -359,7 +425,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                     children: const [
                                       Icon(
                                         Icons.manage_accounts,
-                                        color: Color(0xFF1976D2),
+                                        color: appPrimary,
                                       ),
                                       SizedBox(width: 10),
                                       Text('Manage Editors'),
@@ -372,7 +438,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                   children: const [
                                     Icon(
                                       Icons.feedback_outlined,
-                                      color: Color(0xFF1976D2),
+                                      color: appPrimary,
                                     ),
                                     SizedBox(width: 10),
                                     Text('Feedback'),
@@ -384,10 +450,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                   value: 'log',
                                   child: Row(
                                     children: const [
-                                      Icon(
-                                        Icons.list_alt,
-                                        color: Color(0xFF1976D2),
-                                      ),
+                                      Icon(Icons.list_alt, color: appPrimary),
                                       SizedBox(width: 10),
                                       Text('View Logs'),
                                     ],
@@ -398,10 +461,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                   value: 'message',
                                   child: Row(
                                     children: const [
-                                      Icon(
-                                        Icons.message,
-                                        color: Color(0xFF1976D2),
-                                      ),
+                                      Icon(Icons.message, color: appPrimary),
                                       SizedBox(width: 10),
                                       Text('Manage Messages'),
                                     ],
@@ -414,7 +474,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                     children: const [
                                       Icon(
                                         Icons.upload_file,
-                                        color: Color(0xFF1976D2),
+                                        color: appPrimary,
                                       ),
                                       SizedBox(width: 10),
                                       Text('Upload File'),
@@ -439,10 +499,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                 value: 'logout',
                                 child: Row(
                                   children: const [
-                                    Icon(
-                                      Icons.logout,
-                                      color: Color(0xFF1976D2),
-                                    ),
+                                    Icon(Icons.logout, color: appPrimary),
                                     SizedBox(width: 10),
                                     Text('Logout'),
                                   ],
@@ -452,10 +509,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                 value: 'about_us',
                                 child: Row(
                                   children: const [
-                                    Icon(
-                                      Icons.contact_mail,
-                                      color: Color(0xFF1976D2),
-                                    ),
+                                    Icon(Icons.contact_mail, color: appPrimary),
                                     SizedBox(width: 10),
                                     Text('About Us'),
                                   ],
@@ -476,13 +530,16 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                           context,
                                           listen: false,
                                         );
-                                    final items = provider.items
-                                        .where(
-                                          (item) => _selectedItems.contains(
-                                            item.fullPath,
-                                          ),
-                                        )
-                                        .toList();
+                                    final items =
+                                        (_isSearching
+                                                ? _searchResults
+                                                : provider.items)
+                                            .where(
+                                              (item) => _selectedItems.contains(
+                                                item.fullPath,
+                                              ),
+                                            )
+                                            .toList();
                                     final confirm = await showDialog<bool>(
                                       context: context,
                                       builder: (ctx2) => AlertDialog(
@@ -496,7 +553,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                           children: const [
                                             Icon(
                                               Icons.delete,
-                                              color: Colors.red,
+                                              color: appError,
                                               size: 28,
                                             ),
                                             SizedBox(width: 10),
@@ -513,7 +570,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                           'Are you sure you want to delete ${items.length} selected item(s)?',
                                           style: const TextStyle(
                                             fontSize: 16,
-                                            color: Colors.black87,
+                                            color: appTextPrimary,
                                           ),
                                         ),
                                         actionsPadding:
@@ -541,7 +598,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                             onPressed: () =>
                                                 Navigator.pop(ctx2, true),
                                             style: ElevatedButton.styleFrom(
-                                              backgroundColor: Colors.red,
+                                              backgroundColor: appError,
                                               foregroundColor: Colors.white,
                                               shape: RoundedRectangleBorder(
                                                 borderRadius:
@@ -578,8 +635,20 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                               'Deleted file "${item.fullPath}" in bucket "${item.bucket}"',
                                             );
                                           }
+                                          invalidateStorageListing(
+                                            context,
+                                            item.bucket,
+                                            item.fullPath,
+                                            isFolder: item.isFolder,
+                                          );
                                           deletedCount++;
                                         } catch (error) {
+                                          invalidateStorageListing(
+                                            context,
+                                            item.bucket,
+                                            item.fullPath,
+                                            isFolder: item.isFolder,
+                                          );
                                           firstError ??= error;
                                         }
                                       }
@@ -595,8 +664,8 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                                 : 'Deleted $deletedCount item(s); failed to delete $failedCount. $firstError',
                                           ),
                                           backgroundColor: failedCount == 0
-                                              ? Colors.green
-                                              : Colors.red,
+                                              ? appSuccess
+                                              : appError,
                                         ),
                                       );
                                       setState(() {
@@ -604,6 +673,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                         _selectedItems.clear();
                                       });
                                       refreshCurrentFolder(context);
+                                      _refreshSearchIfActive();
                                     }
                                   },
                           ),
@@ -671,9 +741,31 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
             }
             if (provider.error != null) {
               return Center(
-                child: Text(
-                  provider.error!,
-                  style: const TextStyle(color: Colors.red),
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        provider.error!,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: () => fetchFolder(
+                          context: context,
+                          folderPath: folderPath,
+                          bucket: bucket,
+                          force: true,
+                        ),
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Retry'),
+                      ),
+                    ],
+                  ),
                 ),
               );
             }
@@ -703,7 +795,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
               );
             }
             return FutureBuilder<bool>(
-              future: _canEdit(), // <-- Use _canEdit for permissions
+              future: _canEditFuture,
               builder: (context, adminSnapshot) {
                 final canEdit = adminSnapshot.data ?? false;
                 return ListView.builder(
@@ -750,7 +842,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                         ListTile(
                                           leading: const Icon(
                                             Icons.delete,
-                                            color: Colors.red,
+                                            color: appError,
                                           ),
                                           title: const Text('Delete'),
                                           onTap: () async {
@@ -767,7 +859,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                                   children: const [
                                                     Icon(
                                                       Icons.delete,
-                                                      color: Colors.red,
+                                                      color: appError,
                                                       size: 28,
                                                     ),
                                                     SizedBox(width: 10),
@@ -785,7 +877,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                                   'Are you sure you want to delete "${item.name}"?',
                                                   style: const TextStyle(
                                                     fontSize: 16,
-                                                    color: Colors.black87,
+                                                    color: appTextPrimary,
                                                   ),
                                                 ),
                                                 actionsPadding:
@@ -822,8 +914,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                                           true,
                                                         ),
                                                     style: ElevatedButton.styleFrom(
-                                                      backgroundColor:
-                                                          Colors.red,
+                                                      backgroundColor: appError,
                                                       foregroundColor:
                                                           Colors.white,
                                                       shape: RoundedRectangleBorder(
@@ -860,6 +951,12 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                                     'Deleted file "${item.fullPath}" in bucket "${item.bucket}"',
                                                   );
                                                 }
+                                                invalidateStorageListing(
+                                                  context,
+                                                  item.bucket,
+                                                  item.fullPath,
+                                                  isFolder: item.isFolder,
+                                                );
                                                 ScaffoldMessenger.of(
                                                   context,
                                                 ).showSnackBar(
@@ -867,13 +964,18 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                                     content: Text(
                                                       'Deleted "${item.name}"',
                                                     ),
-                                                    backgroundColor:
-                                                        Colors.green,
+                                                    backgroundColor: appSuccess,
                                                   ),
                                                 );
                                                 setState(() {});
                                                 refreshCurrentFolder(context);
                                               } catch (e) {
+                                                invalidateStorageListing(
+                                                  context,
+                                                  item.bucket,
+                                                  item.fullPath,
+                                                  isFolder: item.isFolder,
+                                                );
                                                 ScaffoldMessenger.of(
                                                   context,
                                                 ).showSnackBar(
@@ -881,7 +983,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                                     content: Text(
                                                       'Delete failed: $e',
                                                     ),
-                                                    backgroundColor: Colors.red,
+                                                    backgroundColor: appError,
                                                   ),
                                                 );
                                               }
@@ -983,9 +1085,11 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                     builder: (context, snapshot) {
                                       if (snapshot.hasError) {
                                         return Tooltip(
-                                          message: snapshot.error.toString(),
-                                          child: Icon(
-                                            Icons.error_outline,
+                                          message:
+                                              'Could not load folder count. Tap to retry. ${snapshot.error}',
+                                          child: IconButton(
+                                            onPressed: () => setState(() {}),
+                                            icon: const Icon(Icons.refresh),
                                             color: Theme.of(
                                               context,
                                             ).colorScheme.error,
@@ -1050,16 +1154,14 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                         child: Container(
                                           padding: const EdgeInsets.all(8),
                                           decoration: BoxDecoration(
-                                            color: Colors.green.withOpacity(
-                                              0.15,
-                                            ),
+                                            color: appSuccess.withOpacity(0.15),
                                             borderRadius: BorderRadius.circular(
                                               24,
                                             ),
                                           ),
                                           child: const Icon(
                                             Icons.download_for_offline_rounded,
-                                            color: Colors.green,
+                                            color: appSuccess,
                                             size: 28,
                                           ),
                                         ),
@@ -1105,16 +1207,29 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(
-            _searchError!,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _searchError!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _retrySearch,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry search'),
+              ),
+            ],
           ),
         ),
       );
     }
     if (_searchStreamController == null) {
-      return const SizedBox.shrink();
+      return _isSearchLoading
+          ? const Center(child: CircularProgressIndicator())
+          : const SizedBox.shrink();
     }
     return StreamBuilder<FolderFile>(
       stream: _searchStreamController!.stream,
@@ -1126,7 +1241,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
         // Only add new unique results
         if (snapshot.hasData) {
           final item = snapshot.data!;
-          if (!_searchResults.any((e) => e.fullPath == item.fullPath)) {
+          if (_searchResultPaths.add(item.fullPath)) {
             _searchResults.add(item);
           }
         }
@@ -1144,7 +1259,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
         }
 
         return FutureBuilder<bool>(
-          future: _canEdit(),
+          future: _canEditFuture,
           builder: (context, adminSnapshot) {
             final canEdit = adminSnapshot.data ?? false;
             return ListView.builder(
@@ -1187,7 +1302,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                     ListTile(
                                       leading: const Icon(
                                         Icons.delete,
-                                        color: Colors.red,
+                                        color: appError,
                                       ),
                                       title: const Text('Delete'),
                                       onTap: () async {
@@ -1204,7 +1319,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                               children: const [
                                                 Icon(
                                                   Icons.delete,
-                                                  color: Colors.red,
+                                                  color: appError,
                                                   size: 28,
                                                 ),
                                                 SizedBox(width: 10),
@@ -1221,7 +1336,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                               'Are you sure you want to delete "${item.name}"?',
                                               style: const TextStyle(
                                                 fontSize: 16,
-                                                color: Colors.black87,
+                                                color: appTextPrimary,
                                               ),
                                             ),
                                             actionsPadding:
@@ -1251,7 +1366,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                                 onPressed: () =>
                                                     Navigator.pop(ctx2, true),
                                                 style: ElevatedButton.styleFrom(
-                                                  backgroundColor: Colors.red,
+                                                  backgroundColor: appError,
                                                   foregroundColor: Colors.white,
                                                   shape: RoundedRectangleBorder(
                                                     borderRadius:
@@ -1287,6 +1402,12 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                                 'Deleted file "${item.fullPath}" in bucket "${item.bucket}"',
                                               );
                                             }
+                                            invalidateStorageListing(
+                                              context,
+                                              item.bucket,
+                                              item.fullPath,
+                                              isFolder: item.isFolder,
+                                            );
                                             ScaffoldMessenger.of(
                                               context,
                                             ).showSnackBar(
@@ -1294,13 +1415,18 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                                 content: Text(
                                                   'Deleted "${item.name}"',
                                                 ),
-                                                backgroundColor: Colors.green,
+                                                backgroundColor: appSuccess,
                                               ),
                                             );
-                                            setState(() {
-                                              _searchResults.removeAt(idx);
-                                            });
+                                            _refreshSearchIfActive();
                                           } catch (e) {
+                                            invalidateStorageListing(
+                                              context,
+                                              item.bucket,
+                                              item.fullPath,
+                                              isFolder: item.isFolder,
+                                            );
+                                            _refreshSearchIfActive();
                                             ScaffoldMessenger.of(
                                               context,
                                             ).showSnackBar(
@@ -1308,7 +1434,7 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                                 content: Text(
                                                   'Delete failed: $e',
                                                 ),
-                                                backgroundColor: Colors.red,
+                                                backgroundColor: appError,
                                               ),
                                             );
                                           }
@@ -1366,6 +1492,16 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                           softWrap: true,
                           maxLines: null,
                         ),
+                        subtitle: Text(
+                          _parentFolderLabel(item.fullPath),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                         onTap: _selectionMode
                             ? () {
                                 setState(() {
@@ -1409,9 +1545,11 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                 builder: (context, snapshot) {
                                   if (snapshot.hasError) {
                                     return Tooltip(
-                                      message: snapshot.error.toString(),
-                                      child: Icon(
-                                        Icons.error_outline,
+                                      message:
+                                          'Could not load folder count. Tap to retry. ${snapshot.error}',
+                                      child: IconButton(
+                                        onPressed: () => setState(() {}),
+                                        icon: const Icon(Icons.refresh),
                                         color: Theme.of(
                                           context,
                                         ).colorScheme.error,
@@ -1472,12 +1610,12 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
                                     child: Container(
                                       padding: const EdgeInsets.all(8),
                                       decoration: BoxDecoration(
-                                        color: Colors.green.withOpacity(0.15),
+                                        color: appSuccess.withOpacity(0.15),
                                         borderRadius: BorderRadius.circular(24),
                                       ),
                                       child: const Icon(
                                         Icons.download_for_offline_rounded,
-                                        color: Colors.green,
+                                        color: appSuccess,
                                         size: 28,
                                       ),
                                     ),
@@ -1555,33 +1693,25 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
     String newName, {
     required bool isFolder,
   }) async {
+    final oldPath = file.fullPath;
+    final parentPath = oldPath.contains('/')
+        ? oldPath.substring(0, oldPath.lastIndexOf('/'))
+        : '';
+    final targetName = isFolder && !newName.endsWith('_folder')
+        ? '${newName}_folder'
+        : newName;
+    final newPath = parentPath.isEmpty ? targetName : '$parentPath/$targetName';
     setState(() {
       // Optionally show loading indicator
     });
     try {
       if (isFolder) {
-        // Ensure _folder suffix
-        final newFolderName = newName.endsWith('_folder')
-            ? newName
-            : '${newName}_folder';
-        final oldPath = file.fullPath;
-        final parentPath = oldPath.contains('/')
-            ? oldPath.substring(0, oldPath.lastIndexOf('/'))
-            : '';
-        final newPath = parentPath.isEmpty
-            ? newFolderName
-            : '$parentPath/$newFolderName';
         await _moveFolderRecursively(oldPath, newPath, file.bucket);
         // --- Add edit log ---
         await logEditEvent(
           'Renamed folder "$oldPath" to "$newPath" in bucket "${file.bucket}"',
         );
       } else {
-        final oldPath = file.fullPath;
-        final parentPath = oldPath.contains('/')
-            ? oldPath.substring(0, oldPath.lastIndexOf('/'))
-            : '';
-        final newPath = parentPath.isEmpty ? newName : '$parentPath/$newName';
         await Supabase.instance.client.storage
             .from(file.bucket)
             .move(oldPath, newPath);
@@ -1590,18 +1720,44 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
           'Renamed file "$oldPath" to "$newPath" in bucket "${file.bucket}"',
         );
       }
+      invalidateStorageListing(
+        context,
+        file.bucket,
+        oldPath,
+        isFolder: isFolder,
+      );
+      invalidateStorageListing(
+        context,
+        file.bucket,
+        newPath,
+        isFolder: isFolder,
+      );
       refreshCurrentFolder(context);
+      _refreshSearchIfActive();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Renamed successfully!'),
-          backgroundColor: Colors.green,
+          backgroundColor: appSuccess,
         ),
       );
     } catch (e) {
+      invalidateStorageListing(
+        context,
+        file.bucket,
+        oldPath,
+        isFolder: isFolder,
+      );
+      invalidateStorageListing(
+        context,
+        file.bucket,
+        newPath,
+        isFolder: isFolder,
+      );
+      _refreshSearchIfActive();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Failed to rename: $e'),
-          backgroundColor: Colors.red,
+          backgroundColor: appError,
         ),
       );
     }
@@ -1690,7 +1846,14 @@ class _PastPaperHomeScreenState extends State<PastPaperHomeScreen> {
 
   @override
   void dispose() {
-    _searchStreamController?.close();
+    _searchDebounce?.cancel();
+    _searchGeneration++;
+    final controller = _searchStreamController;
+    if (controller != null) unawaited(controller.close());
+    _searchController.dispose();
+    _folderPath.dispose();
+    _bucket.dispose();
+    _title.dispose();
     super.dispose();
   }
 

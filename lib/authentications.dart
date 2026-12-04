@@ -53,30 +53,22 @@ class EmailAuthScreen extends StatelessWidget {
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 10),
-                        Divider(
-                          color: Colors.blue.shade100,
-                          thickness: 1.2,
-                          height: 28,
-                        ),
+                        Divider(color: appBorder, thickness: 1.2, height: 28),
                         _LoginForm(),
                         const SizedBox(height: 18),
                         Row(
                           children: [
-                            Expanded(
-                              child: Divider(color: Colors.blue.shade100),
-                            ),
+                            Expanded(child: Divider(color: appBorder)),
                             Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8.0,
                               ),
                               child: Text(
                                 "or",
-                                style: TextStyle(color: Colors.grey[600]),
+                                style: TextStyle(color: appTextMuted),
                               ),
                             ),
-                            Expanded(
-                              child: Divider(color: Colors.blue.shade100),
-                            ),
+                            Expanded(child: Divider(color: appBorder)),
                           ],
                         ),
                         const SizedBox(height: 18),
@@ -263,7 +255,7 @@ class _LoginFormState extends State<_LoginForm> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(message),
-              backgroundColor: Colors.teal,
+              backgroundColor: appSuccess,
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -312,7 +304,7 @@ class _LoginFormState extends State<_LoginForm> {
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
-                labelStyle: const TextStyle(color: Colors.black87),
+                labelStyle: const TextStyle(color: appTextPrimary),
               ),
               keyboardType: TextInputType.emailAddress,
               validator: (value) {
@@ -345,7 +337,7 @@ class _LoginFormState extends State<_LoginForm> {
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
-                labelStyle: const TextStyle(color: Colors.black87),
+                labelStyle: const TextStyle(color: appTextPrimary),
                 suffixIcon: IconButton(
                   icon: Icon(
                     _obscurePassword ? Icons.visibility_off : Icons.visibility,
@@ -394,14 +386,14 @@ class _LoginFormState extends State<_LoginForm> {
                     horizontal: 12,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.red.withOpacity(0.08),
+                    color: appError.withOpacity(0.08),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
                     children: [
                       const Icon(
                         Icons.error_outline,
-                        color: Colors.red,
+                        color: appError,
                         size: 20,
                       ),
                       const SizedBox(width: 8),
@@ -409,7 +401,7 @@ class _LoginFormState extends State<_LoginForm> {
                         child: Text(
                           _error!,
                           style: const TextStyle(
-                            color: Colors.red,
+                            color: appError,
                             fontWeight: FontWeight.w500,
                           ),
                           textAlign: TextAlign.center,
@@ -497,7 +489,6 @@ class _SocialLoginButtonsState extends State<_SocialLoginButtons> {
       logUserEvent('GoogleLoginStart');
       final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
       if (googleUser == null) {
-        setState(() => _loading = false);
         logUserEvent('GoogleLoginCancel');
         return;
       }
@@ -537,6 +528,7 @@ class _SocialLoginButtonsState extends State<_SocialLoginButtons> {
       }
 
       if (mounted) {
+        final messenger = ScaffoldMessenger.of(context);
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
@@ -544,16 +536,18 @@ class _SocialLoginButtonsState extends State<_SocialLoginButtons> {
           ), // <-- Change to OptionsScreen
         );
         Future.delayed(const Duration(milliseconds: 300), () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(message),
-              backgroundColor: Colors.teal,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+          if (messenger.mounted) {
+            messenger.showSnackBar(
+              SnackBar(
+                content: Text(message),
+                backgroundColor: appSuccess,
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
-            ),
-          );
+            );
+          }
         });
       }
     } on FirebaseAuthException catch (e) {
@@ -562,7 +556,7 @@ class _SocialLoginButtonsState extends State<_SocialLoginButtons> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text("Google sign-in failed. Please try again."),
-            backgroundColor: Colors.red,
+            backgroundColor: appError,
           ),
         );
       }
@@ -572,12 +566,14 @@ class _SocialLoginButtonsState extends State<_SocialLoginButtons> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text("Google sign-in failed. Please try again."),
-            backgroundColor: Colors.red,
+            backgroundColor: appError,
           ),
         );
       }
     } finally {
-      setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -593,7 +589,7 @@ class _SocialLoginButtonsState extends State<_SocialLoginButtons> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text("Logged in as user"),
-            backgroundColor: Colors.teal,
+            backgroundColor: appSuccess,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
@@ -616,7 +612,7 @@ class _SocialLoginButtonsState extends State<_SocialLoginButtons> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text("Guest login failed. Please try again."),
-            backgroundColor: Colors.red,
+            backgroundColor: appError,
           ),
         );
       }
@@ -626,7 +622,7 @@ class _SocialLoginButtonsState extends State<_SocialLoginButtons> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text("Guest login failed. Please try again."),
-            backgroundColor: Colors.red,
+            backgroundColor: appError,
           ),
         );
       }
@@ -650,7 +646,7 @@ class _SocialLoginButtonsState extends State<_SocialLoginButtons> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
-              backgroundColor: Colors.red.shade400,
+              backgroundColor: appSecondary,
               foregroundColor: Colors.white,
               textStyle: const TextStyle(
                 fontSize: 16,
@@ -802,11 +798,7 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Divider(
-                            color: Colors.blue.shade100,
-                            thickness: 1.2,
-                            height: 28,
-                          ),
+                          Divider(color: appBorder, thickness: 1.2, height: 28),
                           TextFormField(
                             controller: _email,
                             decoration: InputDecoration(
@@ -897,14 +889,14 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
                                     horizontal: 12,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.red.withOpacity(0.08),
+                                    color: appError.withOpacity(0.08),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Row(
                                     children: [
                                       const Icon(
                                         Icons.error_outline,
-                                        color: Colors.red,
+                                        color: appError,
                                         size: 20,
                                       ),
                                       const SizedBox(width: 8),
@@ -912,7 +904,7 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
                                         child: Text(
                                           _error!,
                                           style: const TextStyle(
-                                            color: Colors.red,
+                                            color: appError,
                                             fontWeight: FontWeight.w500,
                                           ),
                                           textAlign: TextAlign.center,
@@ -935,14 +927,14 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
                                     horizontal: 12,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.green.withOpacity(0.08),
+                                    color: appSuccess.withOpacity(0.08),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Row(
                                     children: [
                                       const Icon(
                                         Icons.check_circle,
-                                        color: Colors.green,
+                                        color: appSuccess,
                                         size: 20,
                                       ),
                                       const SizedBox(width: 8),
@@ -950,7 +942,7 @@ class _EmailSignUpScreenState extends State<EmailSignUpScreen> {
                                         child: Text(
                                           _info!,
                                           style: const TextStyle(
-                                            color: Colors.green,
+                                            color: appSuccess,
                                             fontWeight: FontWeight.w500,
                                           ),
                                           textAlign: TextAlign.center,
@@ -1152,14 +1144,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                 horizontal: 12,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.red.withOpacity(0.08),
+                                color: appError.withOpacity(0.08),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Row(
                                 children: [
                                   const Icon(
                                     Icons.error_outline,
-                                    color: Colors.red,
+                                    color: appError,
                                     size: 20,
                                   ),
                                   const SizedBox(width: 8),
@@ -1167,7 +1159,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                     child: Text(
                                       _error!,
                                       style: const TextStyle(
-                                        color: Colors.red,
+                                        color: appError,
                                         fontWeight: FontWeight.w500,
                                       ),
                                       textAlign: TextAlign.center,
@@ -1190,14 +1182,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                 horizontal: 12,
                               ),
                               decoration: BoxDecoration(
-                                color: Colors.green.withOpacity(0.08),
+                                color: appSuccess.withOpacity(0.08),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Row(
                                 children: [
                                   const Icon(
                                     Icons.check_circle,
-                                    color: Colors.green,
+                                    color: appSuccess,
                                     size: 20,
                                   ),
                                   const SizedBox(width: 8),
@@ -1205,7 +1197,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                                     child: Text(
                                       _message!,
                                       style: const TextStyle(
-                                        color: Colors.green,
+                                        color: appSuccess,
                                         fontWeight: FontWeight.w500,
                                       ),
                                       textAlign: TextAlign.center,

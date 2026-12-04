@@ -3,13 +3,16 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
+import 'app_theme.dart';
 
 // Concise user event log
 Future<void> logUserEvent(String event, {String? details}) async {
   try {
     final user = fb_auth.FirebaseAuth.instance.currentUser;
     final email = user?.email ?? 'anonymous';
-    print('[DEBUG] logUserEvent called by: $email, event: $event, details: $details');
+    print(
+      '[DEBUG] logUserEvent called by: $email, event: $event, details: $details',
+    );
     if (email.toLowerCase().contains('admin')) return; // skip admin logs
 
     await Supabase.instance.client.from('log_table').insert({
@@ -27,7 +30,6 @@ Future<void> logUserEvent(String event, {String? details}) async {
 // Concise edit log
 Future<void> logEditEvent(String event) async {
   try {
-
     final user = fb_auth.FirebaseAuth.instance.currentUser;
     final email = user?.email ?? 'anonymous';
     print('[DEBUG] logEditEvent called by: $email, event: $event');
@@ -80,7 +82,9 @@ class LogViewer extends StatelessWidget {
               if (log['Time'] != null) {
                 try {
                   final dt = DateTime.parse(log['Time']);
-                  formattedTime = DateFormat('HH:mm').format(dt); // hour:min (24-hour)
+                  formattedTime = DateFormat(
+                    'HH:mm',
+                  ).format(dt); // hour:min (24-hour)
                 } catch (_) {
                   formattedTime = log['Time'].toString();
                 }
@@ -91,10 +95,16 @@ class LogViewer extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (log['Details'] != null) Text(log['Details']),
-                    Text(formattedTime, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                    Text(
+                      formattedTime,
+                      style: const TextStyle(fontSize: 12, color: appTextMuted),
+                    ),
                   ],
                 ),
-                trailing: Text(log['Email'] ?? '', style: const TextStyle(fontSize: 12)),
+                trailing: Text(
+                  log['Email'] ?? '',
+                  style: const TextStyle(fontSize: 12),
+                ),
               );
             },
           );

@@ -106,7 +106,7 @@ class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen>
             content: Text(
               'Please enter valid GPA values (0.0 - 4.0) for all semesters.',
             ),
-            backgroundColor: Colors.red,
+            backgroundColor: appError,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -211,10 +211,10 @@ class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen>
           opacity: _fadeAnimation.value,
           child: cgpa != null
               ? Card(
-                  color: const Color(0xFFEAF5F2),
+                  color: appSecondarySurface,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
-                    side: const BorderSide(color: Color(0xFFC9E4DC)),
+                    side: const BorderSide(color: appSecondaryBorder),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -269,7 +269,7 @@ class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen>
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('You must be signed in to do this action'),
-                      backgroundColor: Colors.red,
+                      backgroundColor: appError,
                       behavior: SnackBarBehavior.floating,
                     ),
                   );
@@ -302,7 +302,7 @@ class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen>
                 value: 'editors',
                 child: Row(
                   children: const [
-                    Icon(Icons.manage_accounts, color: Color(0xFF1976D2)),
+                    Icon(Icons.manage_accounts, color: appPrimary),
                     SizedBox(width: 10),
                     Text('Manage Editors'),
                   ],
@@ -313,7 +313,7 @@ class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen>
                 value: 'logs',
                 child: Row(
                   children: const [
-                    Icon(Icons.list_alt, color: Color(0xFF1976D2)),
+                    Icon(Icons.list_alt, color: appPrimary),
                     SizedBox(width: 10),
                     Text('View Logs'),
                   ],
@@ -324,7 +324,7 @@ class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen>
                 value: 'manage_messages',
                 child: Row(
                   children: const [
-                    Icon(Icons.message, color: Color(0xFF1976D2)),
+                    Icon(Icons.message, color: appPrimary),
                     SizedBox(width: 10),
                     Text('Manage Messages'),
                   ],
@@ -334,7 +334,7 @@ class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen>
               value: 'feedback',
               child: Row(
                 children: const [
-                  Icon(Icons.feedback_outlined, color: Color(0xFF1976D2)),
+                  Icon(Icons.feedback_outlined, color: appPrimary),
                   SizedBox(width: 10),
                   Text('Feedback'),
                 ],
@@ -344,7 +344,7 @@ class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen>
               value: 'logout',
               child: Row(
                 children: const [
-                  Icon(Icons.logout, color: Color(0xFF1976D2)),
+                  Icon(Icons.logout, color: appPrimary),
                   SizedBox(width: 10),
                   Text('Logout'),
                 ],
@@ -354,7 +354,7 @@ class _CgpaCalculatorScreenState extends State<CgpaCalculatorScreen>
               value: 'about_us',
               child: Row(
                 children: const [
-                  Icon(Icons.contact_mail, color: Color(0xFF1976D2)),
+                  Icon(Icons.contact_mail, color: appPrimary),
                   SizedBox(width: 10),
                   Text('About Us'),
                 ],

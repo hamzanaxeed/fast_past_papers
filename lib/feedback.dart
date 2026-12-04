@@ -25,8 +25,13 @@ void showFeedbackDialog(BuildContext context) {
           children: [
             Icon(Icons.feedback_outlined, color: appPrimary, size: 40),
             const SizedBox(height: 12),
-            Text('We value your feedback!',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: appPrimary),
+            Text(
+              'We value your feedback!',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: appPrimary,
+              ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 16),
@@ -44,7 +49,10 @@ void showFeedbackDialog(BuildContext context) {
                   borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide.none,
                 ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
               ),
             ),
             const SizedBox(height: 22),
@@ -53,12 +61,20 @@ void showFeedbackDialog(BuildContext context) {
                 Expanded(
                   child: OutlinedButton.icon(
                     icon: const Icon(Icons.close, color: appPrimary),
-                    label: const Text('Cancel', style: TextStyle(color: appPrimary)),
+                    label: const Text(
+                      'Cancel',
+                      style: TextStyle(color: appPrimary),
+                    ),
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: appBorder),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                      textStyle: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                      ),
                     ),
                     onPressed: () {
                       logUserEvent('Feedback Dialog Cancelled');
@@ -70,14 +86,22 @@ void showFeedbackDialog(BuildContext context) {
                 Expanded(
                   child: ElevatedButton.icon(
                     icon: const Icon(Icons.send, color: Colors.white),
-                    label: const Text('Submit', style: TextStyle(color: Colors.white)),
+                    label: const Text(
+                      'Submit',
+                      style: TextStyle(color: Colors.white),
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: appPrimary,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       elevation: 2,
-                      textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                      textStyle: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                      ),
                     ),
                     onPressed: () async {
                       final feedback = controller.text.trim();
@@ -87,8 +111,10 @@ void showFeedbackDialog(BuildContext context) {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('You must be signed in to do this action'),
-                              backgroundColor: Colors.red,
+                              content: Text(
+                                'You must be signed in to do this action',
+                              ),
+                              backgroundColor: appError,
                               behavior: SnackBarBehavior.floating,
                             ),
                           );
@@ -109,14 +135,22 @@ void showFeedbackDialog(BuildContext context) {
                             SnackBar(
                               content: Row(
                                 children: const [
-                                  Icon(Icons.check_circle, color: Colors.white, size: 22),
+                                  Icon(
+                                    Icons.check_circle,
+                                    color: Colors.white,
+                                    size: 22,
+                                  ),
                                   SizedBox(width: 10),
-                                  Expanded(child: Text('Thank you for your feedback!')),
+                                  Expanded(
+                                    child: Text('Thank you for your feedback!'),
+                                  ),
                                 ],
                               ),
-                              backgroundColor: const Color(0xFF46C2CB),
+                              backgroundColor: appSecondary,
                               behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                             ),
                           );
                         }
@@ -126,14 +160,22 @@ void showFeedbackDialog(BuildContext context) {
                             SnackBar(
                               content: Row(
                                 children: const [
-                                  Icon(Icons.error, color: Colors.white, size: 22),
+                                  Icon(
+                                    Icons.error,
+                                    color: Colors.white,
+                                    size: 22,
+                                  ),
                                   SizedBox(width: 10),
-                                  Expanded(child: Text('Failed to submit feedback.')),
+                                  Expanded(
+                                    child: Text('Failed to submit feedback.'),
+                                  ),
                                 ],
                               ),
-                              backgroundColor: Colors.red,
+                              backgroundColor: appError,
                               behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
                             ),
                           );
                         }
@@ -225,9 +267,11 @@ class _AdminFeedbackSheetState extends State<_AdminFeedbackSheet> {
                 Expanded(child: Text('Feedback deleted.')),
               ],
             ),
-            backgroundColor: Colors.red,
+            backgroundColor: appError,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -243,9 +287,11 @@ class _AdminFeedbackSheetState extends State<_AdminFeedbackSheet> {
                 Expanded(child: Text('Failed to delete feedback.')),
               ],
             ),
-            backgroundColor: Colors.red,
+            backgroundColor: appError,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -258,14 +304,16 @@ class _AdminFeedbackSheetState extends State<_AdminFeedbackSheet> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Feedback'),
-        content: const Text('Are you sure you want to delete this feedback? This action cannot be undone.'),
+        content: const Text(
+          'Are you sure you want to delete this feedback? This action cannot be undone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(backgroundColor: appError),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Delete'),
           ),
@@ -286,17 +334,30 @@ class _AdminFeedbackSheetState extends State<_AdminFeedbackSheet> {
         formattedTime = '';
       }
     }
-    logUserEvent('Feedback Detail Dialog Opened', details: 'Feedback ID: ${fb['id']}');
+    logUserEvent(
+      'Feedback Detail Dialog Opened',
+      details: 'Feedback ID: ${fb['id']}',
+    );
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Row(
           children: [
-            Icon(isRead ? Icons.mark_email_read : Icons.feedback, color: isRead ? Colors.green : const Color(0xFF1976D2)),
+            Icon(
+              isRead ? Icons.mark_email_read : Icons.feedback,
+              color: isRead ? appSuccess : appPrimary,
+            ),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(fb['Email'] ?? 'anonymous', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16), overflow: TextOverflow.ellipsis),
+              child: Text(
+                fb['Email'] ?? 'anonymous',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ],
         ),
@@ -308,9 +369,12 @@ class _AdminFeedbackSheetState extends State<_AdminFeedbackSheet> {
             const SizedBox(height: 18),
             Row(
               children: [
-                const Icon(Icons.access_time, size: 18, color: Colors.grey),
+                const Icon(Icons.access_time, size: 18, color: appTextMuted),
                 const SizedBox(width: 6),
-                Text(formattedTime, style: const TextStyle(fontSize: 13, color: Colors.grey)),
+                Text(
+                  formattedTime,
+                  style: const TextStyle(fontSize: 13, color: appTextMuted),
+                ),
               ],
             ),
           ],
@@ -323,7 +387,9 @@ class _AdminFeedbackSheetState extends State<_AdminFeedbackSheet> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: appPrimary,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
               onPressed: () async {
                 try {
@@ -334,9 +400,15 @@ class _AdminFeedbackSheetState extends State<_AdminFeedbackSheet> {
                       .select();
                   Navigator.pop(context);
                   setState(() {});
-                  logUserEvent('Feedback Marked Read', details: 'Feedback ID: ${fb['id']}');
+                  logUserEvent(
+                    'Feedback Marked Read',
+                    details: 'Feedback ID: ${fb['id']}',
+                  );
                 } catch (e) {
-                  logUserEvent('Feedback Mark Read Failed', details: 'Feedback ID: ${fb['id']} | $e');
+                  logUserEvent(
+                    'Feedback Mark Read Failed',
+                    details: 'Feedback ID: ${fb['id']} | $e',
+                  );
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
@@ -347,9 +419,11 @@ class _AdminFeedbackSheetState extends State<_AdminFeedbackSheet> {
                             Expanded(child: Text('Failed to mark as read.')),
                           ],
                         ),
-                        backgroundColor: Colors.red,
+                        backgroundColor: appError,
                         behavior: SnackBarBehavior.floating,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     );
                   }
@@ -385,21 +459,31 @@ class _AdminFeedbackSheetState extends State<_AdminFeedbackSheet> {
                 width: 60,
                 height: 6,
                 decoration: BoxDecoration(
-                  color: Colors.grey[300],
+                  color: appBorder,
                   borderRadius: BorderRadius.circular(3),
                 ),
               ),
               const SizedBox(height: 16),
               const Text(
                 'User Feedbacks',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: appPrimary),
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: appPrimary,
+                ),
               ),
               const SizedBox(height: 8),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
                 child: Row(
                   children: [
-                    const Text('Show:', style: TextStyle(fontWeight: FontWeight.w600)),
+                    const Text(
+                      'Show:',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                     const SizedBox(width: 10),
                     ChoiceChip(
                       label: const Text('Unread'),
@@ -408,7 +492,9 @@ class _AdminFeedbackSheetState extends State<_AdminFeedbackSheet> {
                         if (showRead) setState(() => showRead = false);
                       },
                       selectedColor: appPrimary,
-                      labelStyle: TextStyle(color: !showRead ? Colors.white : Colors.black),
+                      labelStyle: TextStyle(
+                        color: !showRead ? Colors.white : appTextPrimary,
+                      ),
                     ),
                     const SizedBox(width: 8),
                     ChoiceChip(
@@ -418,7 +504,9 @@ class _AdminFeedbackSheetState extends State<_AdminFeedbackSheet> {
                         if (!showRead) setState(() => showRead = true);
                       },
                       selectedColor: appPrimary,
-                      labelStyle: TextStyle(color: showRead ? Colors.white : Colors.black),
+                      labelStyle: TextStyle(
+                        color: showRead ? Colors.white : appTextPrimary,
+                      ),
                     ),
                   ],
                 ),
@@ -427,10 +515,19 @@ class _AdminFeedbackSheetState extends State<_AdminFeedbackSheet> {
                 child: FutureBuilder<List<Map<String, dynamic>>>(
                   future: _fetchFeedbacks(),
                   builder: (context, snapshot) {
-                    if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+                    if (snapshot.connectionState != ConnectionState.done) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
                     final feedbacks = snapshot.data ?? [];
                     if (feedbacks.isEmpty) {
-                      return Center(child: Text(showRead ? 'No read feedbacks found.' : 'No unread feedbacks found.', style: TextStyle(fontSize: 18, color: Colors.grey)));
+                      return Center(
+                        child: Text(
+                          showRead
+                              ? 'No read feedbacks found.'
+                              : 'No unread feedbacks found.',
+                          style: TextStyle(fontSize: 18, color: appTextMuted),
+                        ),
+                      );
                     }
                     return ListView.separated(
                       controller: scrollController,
@@ -445,7 +542,9 @@ class _AdminFeedbackSheetState extends State<_AdminFeedbackSheet> {
                         if (fb['Time'] != null) {
                           try {
                             final dt = DateTime.parse(fb['Time']);
-                            formattedTime = DateFormat('yyyy-MM-dd • hh:mm a').format(dt);
+                            formattedTime = DateFormat(
+                              'yyyy-MM-dd • hh:mm a',
+                            ).format(dt);
                           } catch (_) {
                             formattedTime = '';
                           }
@@ -453,11 +552,13 @@ class _AdminFeedbackSheetState extends State<_AdminFeedbackSheet> {
                         return GestureDetector(
                           onTap: () => _showFeedbackDetailDialog(fb, isRead),
                           onLongPress: () {
-                            if (fb['id'] != null) _showDeleteDialog(fb['id'] as int);
+                            if (fb['id'] != null) {
+                              _showDeleteDialog(fb['id'] as int);
+                            }
                           },
                           child: Container(
                             decoration: BoxDecoration(
-                              color: isRead ? Colors.grey[100] : Colors.white,
+                              color: isRead ? appCanvas : Colors.white,
                               borderRadius: BorderRadius.circular(16),
                               boxShadow: [
                                 BoxShadow(
@@ -467,40 +568,76 @@ class _AdminFeedbackSheetState extends State<_AdminFeedbackSheet> {
                                 ),
                               ],
                             ),
-                            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 10,
+                              horizontal: 12,
+                            ),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Icon(isRead ? Icons.mark_email_read : Icons.feedback, color: isRead ? Colors.green : const Color(0xFF1976D2)),
+                                Icon(
+                                  isRead
+                                      ? Icons.mark_email_read
+                                      : Icons.feedback,
+                                  color: isRead ? appSuccess : appPrimary,
+                                ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Row(
                                         children: [
                                           Expanded(
                                             child: Text(
                                               fb['Email'] ?? 'anonymous',
-                                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 15,
+                                              ),
                                               overflow: TextOverflow.ellipsis,
                                             ),
                                           ),
                                           if (isRead)
                                             const Padding(
-                                              padding: EdgeInsets.only(left: 8.0),
-                                              child: Text('Read', style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 13)),
+                                              padding: EdgeInsets.only(
+                                                left: 8.0,
+                                              ),
+                                              child: Text(
+                                                'Read',
+                                                style: TextStyle(
+                                                  color: appSuccess,
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 13,
+                                                ),
+                                              ),
                                             ),
                                         ],
                                       ),
                                       const SizedBox(height: 6),
-                                      Text(fb['Message'] ?? '', style: const TextStyle(fontSize: 15), maxLines: 2, overflow: TextOverflow.ellipsis),
+                                      Text(
+                                        fb['Message'] ?? '',
+                                        style: const TextStyle(fontSize: 15),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                       const SizedBox(height: 8),
                                       Row(
                                         children: [
-                                          const Icon(Icons.access_time, size: 15, color: Colors.grey),
+                                          const Icon(
+                                            Icons.access_time,
+                                            size: 15,
+                                            color: appTextMuted,
+                                          ),
                                           const SizedBox(width: 4),
-                                          Text(formattedTime, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                          Text(
+                                            formattedTime,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: appTextMuted,
+                                            ),
+                                          ),
                                         ],
                                       ),
                                     ],

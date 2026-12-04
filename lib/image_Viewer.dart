@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'app_theme.dart';
 import 'log.dart';
 
 class ImageViewer extends StatefulWidget {
   final String url;
   final String name;
 
-  const ImageViewer({Key? key, required this.url, required this.name}) : super(key: key);
+  const ImageViewer({Key? key, required this.url, required this.name})
+    : super(key: key);
 
   @override
   State<ImageViewer> createState() => _ImageViewerState();
@@ -13,7 +15,8 @@ class ImageViewer extends StatefulWidget {
 
 class _ImageViewerState extends State<ImageViewer> {
   bool _showOverlay = true;
-  TransformationController _transformationController = TransformationController();
+  TransformationController _transformationController =
+      TransformationController();
   bool _loading = true;
   bool _error = false;
 
@@ -37,12 +40,15 @@ class _ImageViewerState extends State<ImageViewer> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7FAF9),
+      backgroundColor: appCanvas,
       extendBodyBehindAppBar: true,
       body: GestureDetector(
         onTap: () {
           setState(() => _showOverlay = !_showOverlay);
-          logUserEvent('Image Viewer Overlay Toggled', details: _showOverlay ? 'Shown' : 'Hidden');
+          logUserEvent(
+            'Image Viewer Overlay Toggled',
+            details: _showOverlay ? 'Shown' : 'Hidden',
+          );
         },
         onVerticalDragEnd: (_) {
           if (!_isZoomedIn) {
@@ -69,46 +75,61 @@ class _ImageViewerState extends State<ImageViewer> {
                           const SizedBox(
                             width: 80,
                             height: 80,
-                            child: Center(
-                              child: CircularProgressIndicator(),
-                            ),
+                            child: Center(child: CircularProgressIndicator()),
                           ),
                         AnimatedOpacity(
                           opacity: _loading ? 0 : 1,
                           duration: const Duration(milliseconds: 300),
                           child: Image.network(
                             widget.url,
-                            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-                              if (wasSynchronouslyLoaded) {
-                                _loading = false;
-                                return child;
-                              }
-                              if (frame == null) {
-                                return const SizedBox.shrink();
-                              } else {
-                                if (_loading) {
-                                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                                    if (mounted) setState(() => _loading = false);
-                                  });
-                                }
-                                return child;
-                              }
-                            },
+                            frameBuilder:
+                                (
+                                  context,
+                                  child,
+                                  frame,
+                                  wasSynchronouslyLoaded,
+                                ) {
+                                  if (wasSynchronouslyLoaded) {
+                                    _loading = false;
+                                    return child;
+                                  }
+                                  if (frame == null) {
+                                    return const SizedBox.shrink();
+                                  } else {
+                                    if (_loading) {
+                                      WidgetsBinding.instance
+                                          .addPostFrameCallback((_) {
+                                            if (mounted) {
+                                              setState(() => _loading = false);
+                                            }
+                                          });
+                                    }
+                                    return child;
+                                  }
+                                },
                             loadingBuilder: (context, child, progress) {
                               if (progress == null) return child;
                               return const SizedBox.shrink();
                             },
                             errorBuilder: (_, __, ___) {
                               if (!_error) {
-                                WidgetsBinding.instance.addPostFrameCallback((_) {
-                                  if (mounted) setState(() {
-                                    _error = true;
-                                    _loading = false;
-                                  });
+                                WidgetsBinding.instance.addPostFrameCallback((
+                                  _,
+                                ) {
+                                  if (mounted) {
+                                    setState(() {
+                                      _error = true;
+                                      _loading = false;
+                                    });
+                                  }
                                 });
                               }
                               return const Center(
-                                child: Icon(Icons.broken_image, color: Colors.red, size: 60),
+                                child: Icon(
+                                  Icons.broken_image,
+                                  color: appError,
+                                  size: 60,
+                                ),
                               );
                             },
                           ),
@@ -127,7 +148,10 @@ class _ImageViewerState extends State<ImageViewer> {
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF1976D2)),
+                      icon: const Icon(
+                        Icons.arrow_back_ios_new,
+                        color: appPrimary,
+                      ),
                       onPressed: () => Navigator.pop(context),
                     ),
                     const SizedBox(width: 12),
@@ -135,7 +159,7 @@ class _ImageViewerState extends State<ImageViewer> {
                       child: Text(
                         widget.name,
                         style: const TextStyle(
-                          color: Color(0xFF1976D2),
+                          color: appPrimary,
                           fontSize: 18,
                           fontWeight: FontWeight.w600,
                           overflow: TextOverflow.ellipsis,

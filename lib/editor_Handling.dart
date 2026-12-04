@@ -44,12 +44,9 @@ class _EditorHandlingScreenState extends State<EditorHandlingScreen> {
 
   Future<void> _addEditor(String email) async {
     try {
-      await Supabase.instance.client
-          .from('Editors')
-          .insert([
-        {'Editor_Email': email.trim()}
-      ])
-          .select();
+      await Supabase.instance.client.from('Editors').insert([
+        {'Editor_Email': email.trim()},
+      ]).select();
       setState(() {
         _editorsFuture = _fetchEditors();
       });
@@ -102,12 +99,17 @@ class _EditorHandlingScreenState extends State<EditorHandlingScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF46C2CB),
+              backgroundColor: appSecondary,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
               elevation: 2,
               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 18),
-              textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 15,
+              ),
             ),
             onPressed: () async {
               final email = _emailController.text.trim();
@@ -121,8 +123,14 @@ class _EditorHandlingScreenState extends State<EditorHandlingScreen> {
                   title: const Text('Confirm Add'),
                   content: Text('Add "$email" as an editor?'),
                   actions: [
-                    TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-                    ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Add')),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('Cancel'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('Add'),
+                    ),
                   ],
                 ),
               );
@@ -153,12 +161,17 @@ class _EditorHandlingScreenState extends State<EditorHandlingScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
+              backgroundColor: appError,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
               elevation: 2,
               padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 18),
-              textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 15,
+              ),
             ),
             onPressed: () async {
               await _deleteEditor(email);
@@ -183,9 +196,11 @@ class _EditorHandlingScreenState extends State<EditorHandlingScreen> {
               Expanded(child: Text(message)),
             ],
           ),
-          backgroundColor: Colors.red,
+          backgroundColor: appError,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       );
     }
@@ -203,19 +218,26 @@ class _EditorHandlingScreenState extends State<EditorHandlingScreen> {
               Expanded(child: Text(message)),
             ],
           ),
-          backgroundColor: Colors.green,
+          backgroundColor: appSuccess,
           behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       );
     }
   }
 
-  List<Map<String, dynamic>> _filteredEditors(List<Map<String, dynamic>> editors) {
+  List<Map<String, dynamic>> _filteredEditors(
+    List<Map<String, dynamic>> editors,
+  ) {
     if (_searchQuery.isEmpty) return editors;
-    logUserEvent('Editor Search', details: _searchQuery);
     return editors
-        .where((e) => (e['Editor_Email'] ?? '').toString().toLowerCase().contains(_searchQuery.toLowerCase()))
+        .where(
+          (e) => (e['Editor_Email'] ?? '').toString().toLowerCase().contains(
+            _searchQuery.toLowerCase(),
+          ),
+        )
         .toList();
   }
 
@@ -244,12 +266,23 @@ class _EditorHandlingScreenState extends State<EditorHandlingScreen> {
                     decoration: InputDecoration(
                       hintText: 'Search editor email...',
                       prefixIcon: const Icon(Icons.search),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 14),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        vertical: 0,
+                        horizontal: 14,
+                      ),
                       filled: true,
                       fillColor: Colors.white,
                     ),
                     onChanged: (v) => setState(() => _searchQuery = v),
+                    onSubmitted: (value) {
+                      final query = value.trim();
+                      if (query.isNotEmpty) {
+                        logUserEvent('Editor Search', details: query);
+                      }
+                    },
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -280,9 +313,12 @@ class _EditorHandlingScreenState extends State<EditorHandlingScreen> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: const [
-                          Icon(Icons.person_off, color: Colors.grey, size: 48),
+                          Icon(Icons.person_off, color: appTextMuted, size: 48),
                           SizedBox(height: 8),
-                          Text('No editors found.', style: TextStyle(fontSize: 16, color: Colors.grey)),
+                          Text(
+                            'No editors found.',
+                            style: TextStyle(fontSize: 16, color: appTextMuted),
+                          ),
                         ],
                       ),
                     );
@@ -301,30 +337,42 @@ class _EditorHandlingScreenState extends State<EditorHandlingScreen> {
                         ),
                         child: ListTile(
                           dense: true,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
                           leading: const CircleAvatar(
                             radius: 18,
                             backgroundColor: appPrimary,
-                            child: Icon(Icons.person, color: Colors.white, size: 18),
+                            child: Icon(
+                              Icons.person,
+                              color: Colors.white,
+                              size: 18,
+                            ),
                           ),
                           title: Text(
                             email,
                             style: const TextStyle(
                               fontWeight: FontWeight.w600,
                               fontSize: 15,
-                              color: Colors.black87,
+                              color: appTextPrimary,
                             ),
                             overflow: TextOverflow.ellipsis,
                           ),
                           trailing: IconButton(
-                            icon: const Icon(Icons.delete_outline, color: Colors.red),
+                            icon: const Icon(
+                              Icons.delete_outline,
+                              color: appError,
+                            ),
                             tooltip: "Delete Editor",
                             splashRadius: 20,
                             onPressed: () => _showDeleteEditorDialog(email),
                           ),
-                          horizontalTitleGap: 8, // Reduce gap between avatar and title
-                          minLeadingWidth: 0,    // Reduce default spacing if needed
-                        )
+                          horizontalTitleGap:
+                              8, // Reduce gap between avatar and title
+                          minLeadingWidth:
+                              0, // Reduce default spacing if needed
+                        ),
                       );
                     },
                   );
@@ -336,5 +384,4 @@ class _EditorHandlingScreenState extends State<EditorHandlingScreen> {
       ),
     );
   }
-
 }

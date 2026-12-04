@@ -17,7 +17,9 @@ Future<void> showStartupMessage(BuildContext context) async {
         context: context,
         barrierDismissible: false,
         builder: (ctx) => Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+          ),
           backgroundColor: Colors.white,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 24),
@@ -47,14 +49,15 @@ Future<void> showStartupMessage(BuildContext context) async {
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(
                           minHeight: 60,
-                          maxHeight: 400, // allow large messages, but scroll if too big
+                          maxHeight:
+                              400, // allow large messages, but scroll if too big
                         ),
                         child: SingleChildScrollView(
                           child: Text(
                             message,
                             style: const TextStyle(
                               fontSize: 16,
-                              color: Colors.black87,
+                              color: appTextPrimary,
                             ),
                             textAlign: TextAlign.center,
                           ),
@@ -83,10 +86,7 @@ Future<void> showStartupMessage(BuildContext context) async {
 }
 
 void showManageMessagesDialog(BuildContext context) {
-  showDialog(
-    context: context,
-    builder: (ctx) => const ManageMessagesDialog(),
-  );
+  showDialog(context: context, builder: (ctx) => const ManageMessagesDialog());
 }
 
 class ManageMessagesDialog extends StatefulWidget {
@@ -141,9 +141,9 @@ class _ManageMessagesDialogState extends State<ManageMessagesDialog> {
     });
     try {
       if (_message == null) {
-        await Supabase.instance.client
-            .from('message_Table')
-            .insert({'Message': msg});
+        await Supabase.instance.client.from('message_Table').insert({
+          'Message': msg,
+        });
       } else {
         await Supabase.instance.client
             .from('message_Table')
@@ -188,97 +188,107 @@ class _ManageMessagesDialogState extends State<ManageMessagesDialog> {
           child: _loading
               ? const Center(child: CircularProgressIndicator())
               : _error != null
-                  ? Text(_error!)
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
+              ? Text(_error!)
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Admin Message',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: appPrimary,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Card(
+                      elevation: 4,
+                      color: appPrimary.withOpacity(0.06),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minHeight: 60,
+                            maxHeight:
+                                600, // allow large messages, but scroll if too big
+                          ),
+                          child: SingleChildScrollView(
+                            child: TextField(
+                              controller: _messageController,
+                              decoration: const InputDecoration(
+                                labelText: 'Message',
+                                border: OutlineInputBorder(),
+                                filled: true,
+                                fillColor: Colors.white,
+                              ),
+                              minLines: 1,
+                              maxLines: null,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
                       children: [
-                        const Text(
-                          'Admin Message',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            color: appPrimary,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 18),
-                        Card(
-                          elevation: 4,
-                          color: appPrimary.withOpacity(0.06),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                minHeight: 60,
-                                maxHeight: 600, // allow large messages, but scroll if too big
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            icon: Icon(
+                              _message == null ? Icons.add : Icons.save,
+                            ),
+                            label: Text(
+                              _message == null
+                                  ? 'Add Message'
+                                  : 'Update Message',
+                            ),
+                            onPressed: _addOrUpdateMessage,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: appSecondary,
+                              foregroundColor: Colors.white,
+                              elevation: 4,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
                               ),
-                              child: SingleChildScrollView(
-                                child: TextField(
-                                  controller: _messageController,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Message',
-                                    border: OutlineInputBorder(),
-                                    filled: true,
-                                    fillColor: Colors.white,
-                                  ),
-                                  minLines: 1,
-                                  maxLines: null,
-                                ),
-                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 14),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                icon: Icon(_message == null ? Icons.add : Icons.save),
-                                label: Text(_message == null ? 'Add Message' : 'Update Message'),
-                                onPressed: _addOrUpdateMessage,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: appSecondary,
-                                  foregroundColor: Colors.white,
-                                  elevation: 4,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(vertical: 14),
-                                ),
+                        if (_message != null) ...[
+                          const SizedBox(width: 10),
+                          ElevatedButton.icon(
+                            icon: const Icon(Icons.delete),
+                            label: const Text('Delete'),
+                            onPressed: _deleteMessage,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: appError,
+                              foregroundColor: Colors.white,
+                              elevation: 4,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 14,
+                                horizontal: 18,
                               ),
                             ),
-                            if (_message != null) ...[
-                              const SizedBox(width: 10),
-                              ElevatedButton.icon(
-                                icon: const Icon(Icons.delete),
-                                label: const Text('Delete'),
-                                onPressed: _deleteMessage,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.red,
-                                  foregroundColor: Colors.white,
-                                  elevation: 4,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 18),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: () => Navigator.of(context).pop(),
-                            child: const Text('Close'),
                           ),
-                        ),
+                        ],
                       ],
                     ),
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('Close'),
+                      ),
+                    ),
+                  ],
+                ),
         ),
       ),
     );

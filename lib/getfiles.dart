@@ -24,6 +24,20 @@ class FolderFile {
   });
 }
 
+class _FolderCacheEntry {
+  final List<FolderFile> items;
+  final DateTime fetchedAt;
+
+  const _FolderCacheEntry(this.items, this.fetchedAt);
+}
+
+class _FolderListingRequest {
+  final int epoch;
+  final Future<List<FolderFile>> future;
+
+  const _FolderListingRequest(this.epoch, this.future);
+}
+
 typedef StorageFolderListOverride =
     Future<List<FileObject>> Function(String bucket, String folderPath);
 
@@ -36,11 +50,19 @@ class PastPaperProvider extends ChangeNotifier {
   bool _loading = false;
   String? _error;
 
-  // Cache for all folders/files by bucket and path
-  final Map<String, Map<String, List<FolderFile>>> _cache = {};
+  static const Duration _cacheTtl = Duration(minutes: 2);
+  final Map<String, Map<String, _FolderCacheEntry>> _cache = {};
+  final Map<String, _FolderListingRequest> _inFlightListings = {};
+  final Map<String, int> _folderEpochs = {};
+  int _loadRequestId = 0;
 
-  // Add public getter for cache
-  Map<String, Map<String, List<FolderFile>>> get cache => _cache;
+  Map<String, Map<String, List<FolderFile>>> get cache => {
+    for (final bucketEntry in _cache.entries)
+      bucketEntry.key: {
+        for (final folderEntry in bucketEntry.value.entries)
+          folderEntry.key: folderEntry.value.items,
+      },
+  };
 
   List<FolderFile> get items => _items;
   bool get loading => _loading;
@@ -52,68 +74,126 @@ class PastPaperProvider extends ChangeNotifier {
   String get currentBucket => _currentBucket;
   String get currentPath => _currentPath;
 
-  // Add setters for currentPath and currentBucket
-  set currentPath(String value) => _currentPath = value;
-  set currentBucket(String? value) => _currentBucket = value ?? '';
+  Future<List<FolderFile>> getFolderListing(
+    String bucket,
+    String folderPath, {
+    bool force = false,
+  }) async {
+    _pruneExpiredCache();
+    final normalizedBucket = bucket.isEmpty ? 'pastpapers' : bucket;
+    final cached = _cache[normalizedBucket]?[folderPath];
+    if (!force &&
+        cached != null &&
+        DateTime.now().difference(cached.fetchedAt) < _cacheTtl) {
+      return cached.items;
+    }
 
-  // Prefetch all folders/files on startup (recursively for the entire project, but only to depth 2)
-  Future<void> prefetchAll() async {
-    _loading = true;
-    _error = null;
-    notifyListeners();
+    final key = _listingKey(normalizedBucket, folderPath);
+    final epoch = _folderEpochs[key] ?? 0;
+    final existingRequest = _inFlightListings[key];
+    if (existingRequest != null && existingRequest.epoch == epoch) {
+      return existingRequest.future;
+    }
 
+    final request = _FolderListingRequest(
+      epoch,
+      _fetchFolder(normalizedBucket, folderPath),
+    );
+    _inFlightListings[key] = request;
     try {
-      // Only use main project bucket
-      final buckets = [
-        {'client': Supabase.instance.client, 'name': 'pastpapers'},
-      ];
-
-      // Always clear cache before prefetch to avoid stale data
-      for (final bucket in buckets) {
-        _cache[bucket['name'] as String] = {};
-        // Limit prefetch to depth 2
-        await _prefetchBucketDepth(
-          bucket['client'] as SupabaseClient,
-          bucket['name'] as String,
-          maxDepth: 1,
-        );
+      final items = await request.future;
+      final immutableItems = List<FolderFile>.unmodifiable(items);
+      if ((_folderEpochs[key] ?? 0) == epoch &&
+          identical(_inFlightListings[key], request)) {
+        _cache.putIfAbsent(normalizedBucket, () => {})[folderPath] =
+            _FolderCacheEntry(immutableItems, DateTime.now());
       }
-      debugPrint('[DEBUG] Prefetch complete. Cache keys: ${_cache.keys}');
-      for (final bucket in _cache.entries) {
-        debugPrint(
-          '[DEBUG] Bucket "${bucket.key}" has folders: ${bucket.value.keys}',
-        );
+      return immutableItems;
+    } finally {
+      if (identical(_inFlightListings[key], request)) {
+        _inFlightListings.remove(key);
       }
-
-      // After prefetch, fetch and set root items for navigation (ensures UI updates)
-      await fetchRootFoldersAndFiles();
-    } catch (e, stack) {
-      debugPrint('[ERROR] Prefetch exception: $e');
-      debugPrint('[ERROR] Stack trace: $stack');
-      _error = 'Failed to fetch files/folders: $e';
-      _items = [];
-      _loading = false;
-      notifyListeners();
     }
   }
 
-  // Prefetch with depth limit
+  void _pruneExpiredCache() {
+    final now = DateTime.now();
+    for (final bucketCache in _cache.values) {
+      bucketCache.removeWhere(
+        (_, entry) => now.difference(entry.fetchedAt) >= _cacheTtl,
+      );
+    }
+  }
+
+  void invalidateFolder(
+    String bucket,
+    String folderPath, {
+    bool includeDescendants = false,
+  }) {
+    final normalizedBucket = bucket.isEmpty ? 'pastpapers' : bucket;
+    final bucketCache = _cache[normalizedBucket];
+    final paths = <String>{folderPath};
+    if (includeDescendants) {
+      final prefix = folderPath.isEmpty ? '' : '$folderPath/';
+      paths.addAll(
+        _knownListingPaths(
+          normalizedBucket,
+        ).where((path) => path != folderPath && path.startsWith(prefix)),
+      );
+    }
+    for (final path in paths) {
+      bucketCache?.remove(path);
+      final key = _listingKey(normalizedBucket, path);
+      _folderEpochs[key] = (_folderEpochs[key] ?? 0) + 1;
+    }
+  }
+
+  Set<String> _knownListingPaths(String bucket) {
+    final paths = <String>{
+      ...?_cache[bucket]?.keys,
+      for (final key in _folderEpochs.keys)
+        if (key.startsWith('$bucket\u0000')) key.substring(bucket.length + 1),
+      for (final key in _inFlightListings.keys)
+        if (key.startsWith('$bucket\u0000')) key.substring(bucket.length + 1),
+    };
+    return paths;
+  }
+
+  String _listingKey(String bucket, String path) => '$bucket\u0000$path';
+
+  void invalidateStoragePath(
+    String bucket,
+    String objectPath, {
+    bool isFolder = false,
+  }) {
+    final separator = objectPath.lastIndexOf('/');
+    final parentPath = separator < 0 ? '' : objectPath.substring(0, separator);
+    invalidateFolder(bucket, parentPath);
+    if (isFolder) {
+      invalidateFolder(bucket, objectPath, includeDescendants: true);
+    }
+  }
+
+  Future<void> prefetchAll() async {
+    try {
+      await _prefetchBucketDepth('pastpapers', maxDepth: 1);
+    } catch (e, stack) {
+      debugPrint('[ERROR] Prefetch exception: $e');
+      debugPrint('[ERROR] Stack trace: $stack');
+    }
+  }
+
   Future<void> _prefetchBucketDepth(
-    SupabaseClient client,
     String bucketName, {
     int maxDepth = 1,
   }) async {
-    _cache[bucketName] = {};
-    await _recursivePrefetchDepth(client, bucketName, '', 0, maxDepth);
+    await _recursivePrefetchDepth(bucketName, '', 0, maxDepth);
     debugPrint(
       '[DEBUG] Finished prefetch for bucket "$bucketName". Folder count: ${_cache[bucketName]?.length}',
     );
-    notifyListeners();
   }
 
-  // Recursively prefetch all folders/files in a bucket up to a certain depth
   Future<void> _recursivePrefetchDepth(
-    SupabaseClient client,
     String bucket,
     String folderPath,
     int currentDepth,
@@ -122,15 +202,13 @@ class PastPaperProvider extends ChangeNotifier {
     debugPrint(
       '[DEBUG] Fetching folder: bucket="$bucket", path="$folderPath", depth=$currentDepth',
     );
-    final items = await _fetchFolder(client, bucket, folderPath);
+    final items = await getFolderListing(bucket, folderPath);
     debugPrint(
       '[DEBUG] Folder "$folderPath" in bucket "$bucket" has ${items.length} items.',
     );
-    _cache[bucket]![folderPath] = items;
     if (currentDepth < maxDepth) {
       for (final item in items.where((f) => f.isFolder)) {
         await _recursivePrefetchDepth(
-          client,
           bucket,
           item.fullPath,
           currentDepth + 1,
@@ -140,43 +218,11 @@ class PastPaperProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> _prefetchBucket(SupabaseClient client, String bucketName) async {
-    // Recursively prefetch all folders/files
-    _cache[bucketName] = {};
-    await _recursivePrefetch(client, bucketName, '');
-    debugPrint(
-      '[DEBUG] Finished prefetch for bucket "$bucketName". Folder count: ${_cache[bucketName]?.length}',
-    );
-    notifyListeners();
-  }
-
-  // Recursively prefetch all folders/files in a bucket (covers the entire project tree)
-  Future<void> _recursivePrefetch(
-    SupabaseClient client,
-    String bucket,
-    String folderPath,
-  ) async {
-    debugPrint('[DEBUG] Fetching folder: bucket="$bucket", path="$folderPath"');
-    final items = await _fetchFolder(client, bucket, folderPath);
-    debugPrint(
-      '[DEBUG] Folder "$folderPath" in bucket "$bucket" has ${items.length} items.',
-    );
-    _cache[bucket]![folderPath] = items;
-    for (final item in items.where((f) => f.isFolder)) {
-      await _recursivePrefetch(client, bucket, item.fullPath);
-    }
-  }
-
   Future<List<FolderFile>> _fetchFolder(
-    SupabaseClient client,
     String bucket,
     String folderPath,
   ) async {
-    final response = await _listStorageFolder(
-      bucket,
-      folderPath,
-      client: client,
-    );
+    final response = await _listStorageFolder(bucket, folderPath);
     final List<FolderFile> items = [];
     for (final item in response) {
       final rawName = item.name;
@@ -224,76 +270,58 @@ class PastPaperProvider extends ChangeNotifier {
     final usedBucket = (bucket == null || bucket.isEmpty)
         ? 'pastpapers'
         : bucket;
-    return _cache[usedBucket]?[folderPath];
+    return _cache[usedBucket]?[folderPath]?.items;
   }
 
-  // Fetch root folders/files for a specific bucket (default: null = show main bucket at root)
   Future<void> fetchRootFoldersAndFiles({
     String? bucket,
     bool force = false,
   }) async {
-    _loading = true;
-    _error = null;
-    notifyListeners();
-
-    try {
-      final mainBucket = (bucket == null || bucket.isEmpty)
-          ? 'pastpapers'
-          : bucket;
-      final client = Supabase.instance.client;
-      bool cacheEmpty = (_cache[mainBucket]?[''] == null);
-
-      if (cacheEmpty || force) {
-        final rootItems = await _fetchFolder(client, mainBucket, '');
-        _cache[mainBucket] = {'': rootItems};
-        _items = rootItems;
-      } else {
-        _items = _cache[mainBucket]?[''] ?? [];
-      }
-
-      _currentBucket = mainBucket;
-      _currentPath = '';
-    } catch (e) {
-      _error = 'Failed to fetch files/folders: $e';
-      _items = [];
-    }
-
-    _loading = false;
-    notifyListeners();
+    await loadFolder(bucket ?? 'pastpapers', '', force: force);
   }
 
-  // Fetch folder contents (from cache if available)
   Future<void> fetchFolderContents(
     String? bucket,
     String folderPath, {
     bool force = false,
   }) async {
+    await loadFolder(bucket ?? 'pastpapers', folderPath, force: force);
+  }
+
+  Future<void> loadFolder(
+    String bucket,
+    String folderPath, {
+    bool force = false,
+  }) async {
+    final usedBucket = bucket.isEmpty ? 'pastpapers' : bucket;
+    final requestId = ++_loadRequestId;
+    final changedLocation =
+        _currentBucket != usedBucket || _currentPath != folderPath;
+    _currentBucket = usedBucket;
+    _currentPath = folderPath;
     _loading = true;
     _error = null;
+    if (changedLocation) _items = [];
     notifyListeners();
 
     try {
-      final usedBucket = (bucket == null || bucket.isEmpty)
-          ? 'pastpapers'
-          : bucket;
-      final cached = _cache[usedBucket]?[folderPath];
-      if (cached != null && !force) {
-        _items = cached;
-      } else {
-        final client = Supabase.instance.client;
-        final items = await _fetchFolder(client, usedBucket, folderPath);
-        _items = items;
-        _cache[usedBucket] ??= {};
-        _cache[usedBucket]![folderPath] = items;
-      }
-      _currentBucket = usedBucket;
-      _currentPath = folderPath;
+      final items = await getFolderListing(
+        usedBucket,
+        folderPath,
+        force: force,
+      );
+      if (requestId != _loadRequestId) return;
+      _items = items;
     } catch (e) {
-      _error = 'Failed to fetch files/folders: $e';
+      if (requestId != _loadRequestId) return;
+      _error = 'Failed to fetch "$folderPath" from "$usedBucket": $e';
       _items = [];
+    } finally {
+      if (requestId == _loadRequestId) {
+        _loading = false;
+        notifyListeners();
+      }
     }
-    _loading = false;
-    notifyListeners();
   }
 
   // Add this method for clearing items safely
@@ -305,69 +333,68 @@ class PastPaperProvider extends ChangeNotifier {
   /// Search all files/folders in all buckets/paths by name (case-insensitive, recursive, real-time)
   Future<List<FolderFile>> searchAllRealtime(String query) async {
     if (query.trim().isEmpty) return [];
-    final lowerQuery = query.toLowerCase();
+    final lowerQuery = query.trim().toLowerCase();
     final List<FolderFile> results = [];
-    // Only using 'pastpapers' bucket as per app logic
-    await _searchFolderRecursive('pastpapers', '', lowerQuery, results);
+    await _searchFolderRecursive(
+      'pastpapers',
+      '',
+      lowerQuery,
+      results,
+      <String>{},
+      () => true,
+    );
     return results;
   }
 
-  /// Stream search: emits FolderFile as soon as found (for improved UI)
   Future<void> searchAllRealtimeStream(
     String query,
-    StreamController<FolderFile> controller,
-  ) async {
+    StreamController<FolderFile> controller, {
+    bool Function()? isCurrent,
+  }) async {
     if (query.trim().isEmpty) {
       controller.close();
       return;
     }
-    final lowerQuery = query.toLowerCase();
+    final lowerQuery = query.trim().toLowerCase();
+    final isActive = isCurrent ?? () => !controller.isClosed;
     try {
       await _searchFolderRecursiveStream(
         'pastpapers',
         '',
         lowerQuery,
         controller,
+        <String>{},
+        <String>{},
+        isActive,
       );
-    } catch (error) {
-      await controller.close();
-      rethrow;
+    } finally {
+      if (!controller.isClosed) await controller.close();
     }
-    await controller.close();
   }
 
-  // Helper: recursively search folders/files in Supabase storage
   Future<void> _searchFolderRecursive(
     String bucket,
     String folderPath,
     String lowerQuery,
     List<FolderFile> results,
+    Set<String> visited,
+    bool Function() isCurrent,
   ) async {
-    final response = await _listStorageFolder(bucket, folderPath);
+    if (!isCurrent() || !visited.add(folderPath)) return;
+    final response = await getFolderListing(bucket, folderPath);
+    if (!isCurrent()) return;
     for (final item in response) {
-      final rawName = item.name;
-      if (rawName == '.keep' || rawName == '.emptyFolderPlaceholder') continue;
-      bool isFolder = false;
-      String displayName = rawName;
-      if (rawName.endsWith('_folder')) {
-        isFolder = true;
-        displayName = rawName.substring(0, rawName.length - '_folder'.length);
-      } else {
-        isFolder = item.metadata == null && !rawName.contains('.');
-      }
-      final fullPath = folderPath.isEmpty ? rawName : '$folderPath/$rawName';
-      if (displayName.toLowerCase().contains(lowerQuery)) {
-        results.add(
-          FolderFile(
-            name: displayName,
-            isFolder: isFolder,
-            bucket: bucket,
-            fullPath: fullPath,
-          ),
+      if (!isCurrent()) return;
+      if (item.name.toLowerCase().contains(lowerQuery)) results.add(item);
+      if (item.isFolder) {
+        await _searchFolderRecursive(
+          bucket,
+          item.fullPath,
+          lowerQuery,
+          results,
+          visited,
+          isCurrent,
         );
-      }
-      if (isFolder) {
-        await _searchFolderRecursive(bucket, fullPath, lowerQuery, results);
       }
     }
   }
@@ -377,39 +404,28 @@ class PastPaperProvider extends ChangeNotifier {
     String folderPath,
     String lowerQuery,
     StreamController<FolderFile> controller,
+    Set<String> visited,
+    Set<String> emittedPaths,
+    bool Function() isCurrent,
   ) async {
-    if (controller.isClosed) return;
-    final response = await _listStorageFolder(bucket, folderPath);
-    if (controller.isClosed) return;
+    if (!isCurrent() || controller.isClosed || !visited.add(folderPath)) return;
+    final response = await getFolderListing(bucket, folderPath);
+    if (!isCurrent() || controller.isClosed) return;
     for (final item in response) {
-      if (controller.isClosed) return;
-      final rawName = item.name;
-      if (rawName == '.keep' || rawName == '.emptyFolderPlaceholder') continue;
-      bool isFolder = false;
-      String displayName = rawName;
-      if (rawName.endsWith('_folder')) {
-        isFolder = true;
-        displayName = rawName.substring(0, rawName.length - '_folder'.length);
-      } else {
-        isFolder = item.metadata == null && !rawName.contains('.');
+      if (!isCurrent() || controller.isClosed) return;
+      if (item.name.toLowerCase().contains(lowerQuery) &&
+          emittedPaths.add(item.fullPath)) {
+        controller.add(item);
       }
-      final fullPath = folderPath.isEmpty ? rawName : '$folderPath/$rawName';
-      if (displayName.toLowerCase().contains(lowerQuery)) {
-        controller.add(
-          FolderFile(
-            name: displayName,
-            isFolder: isFolder,
-            bucket: bucket,
-            fullPath: fullPath,
-          ),
-        );
-      }
-      if (isFolder) {
+      if (item.isFolder) {
         await _searchFolderRecursiveStream(
           bucket,
-          fullPath,
+          item.fullPath,
           lowerQuery,
           controller,
+          visited,
+          emittedPaths,
+          isCurrent,
         );
       }
     }
@@ -425,49 +441,14 @@ void fetchFolder({
 }) {
   final provider = Provider.of<PastPaperProvider>(context, listen: false);
   final usedBucket = (bucket == null || bucket.isEmpty) ? 'pastpapers' : bucket;
-  // Always fetch root if folderPath is empty, to ensure UI updates
-  if (folderPath.isEmpty) {
-    provider.fetchRootFoldersAndFiles(bucket: usedBucket, force: force);
-    provider.currentPath = '';
-    provider.currentBucket = usedBucket;
-  } else if (force ||
-      folderPath != provider.currentPath ||
-      usedBucket != provider.currentBucket) {
-    provider.fetchFolderContents(usedBucket, folderPath, force: force);
-    provider.currentPath = folderPath;
-    provider.currentBucket = usedBucket;
-  }
+  provider.loadFolder(usedBucket, folderPath, force: force);
 }
 
 // Helper to count files/folders inside a folder (excluding .keep and .emptyFolderPlaceholder)
 Future<int> getFolderItemCount(BuildContext context, FolderFile folder) async {
   final provider = Provider.of<PastPaperProvider>(context, listen: false);
-  final cacheMap = provider.cache[folder.bucket];
-  List<FolderFile>? cachedItems = cacheMap != null
-      ? cacheMap[folder.fullPath]
-      : null;
-  if (cachedItems != null) {
-    // Exclude .keep and .emptyFolderPlaceholder
-    return cachedItems
-        .where(
-          (item) =>
-              item.name != '.keep' && item.name != '.emptyFolderPlaceholder',
-        )
-        .length;
-  }
-  // If not cached, fetch and filter
-  final client = Supabase.instance.client;
-  final items = await listAllStorageItems(
-    client,
-    folder.bucket,
-    folder.fullPath,
-  );
-  return items
-      .where(
-        (item) =>
-            item.name != '.keep' && item.name != '.emptyFolderPlaceholder',
-      )
-      .length;
+  final items = await provider.getFolderListing(folder.bucket, folder.fullPath);
+  return items.length;
 }
 
 Future<List<FileObject>> listAllStorageItems(
@@ -521,7 +502,7 @@ Future<void> downloadFile(BuildContext context, FolderFile file) async {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text('Download failed: $e'),
-                  backgroundColor: Colors.red,
+                  backgroundColor: appError,
                 ),
               );
             }
@@ -543,7 +524,7 @@ Future<void> downloadFile(BuildContext context, FolderFile file) async {
                 const SizedBox(height: 16),
                 Text(
                   'Saving to: $savePath',
-                  style: const TextStyle(fontSize: 13, color: Colors.grey),
+                  style: const TextStyle(fontSize: 13, color: appTextMuted),
                 ),
                 if (progress == 1.0)
                   Padding(
@@ -840,6 +821,7 @@ Future<void> createFolder({
             contentType: 'application/x-empty',
           ),
         );
+    invalidateStorageListing(context, bucket, fullPath, isFolder: true);
     await tempFile.delete();
     // --- Add edit log ---
     await logEditEvent(
@@ -848,7 +830,7 @@ Future<void> createFolder({
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Folder "$folderName" created!'),
-        backgroundColor: Colors.green,
+        backgroundColor: appSuccess,
       ),
     );
     onCreated();
@@ -859,7 +841,7 @@ Future<void> createFolder({
         content: Text(
           'Failed to create folder: ${e.toString().replaceAll('Exception: ', '')}',
         ),
-        backgroundColor: Colors.red,
+        backgroundColor: appError,
       ),
     );
   }
@@ -877,6 +859,18 @@ void refreshCurrentFolder(BuildContext context) {
       force: true,
     );
   }
+}
+
+void invalidateStorageListing(
+  BuildContext context,
+  String bucket,
+  String objectPath, {
+  bool isFolder = false,
+}) {
+  Provider.of<PastPaperProvider>(
+    context,
+    listen: false,
+  ).invalidateStoragePath(bucket, objectPath, isFolder: isFolder);
 }
 
 Future<void> _pickAndUploadImage(
@@ -936,6 +930,7 @@ Future<void> _pickAndUploadImage(
           file,
           fileOptions: const FileOptions(upsert: true),
         );
+    invalidateStorageListing(context, bucket, storagePath);
     // --- Add edit log ---
     await logEditEvent(
       'Uploaded image "$newName" to "$storagePath" in bucket "$bucket"',
@@ -946,7 +941,7 @@ Future<void> _pickAndUploadImage(
     scaffold.showSnackBar(
       const SnackBar(
         content: Text('Image uploaded!'),
-        backgroundColor: Colors.green,
+        backgroundColor: appSuccess,
         duration: Duration(seconds: 2),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
@@ -968,7 +963,7 @@ Future<void> _pickAndUploadImage(
               ? 'Network error: Please check your internet connection and try again.'
               : 'Upload failed: ${e.toString().replaceAll('Exception: ', '')}',
         ),
-        backgroundColor: Colors.red,
+        backgroundColor: appError,
         duration: const Duration(seconds: 3),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
@@ -1038,6 +1033,7 @@ Future<void> _pickAndUploadPDF(
           file,
           fileOptions: const FileOptions(upsert: true),
         );
+    invalidateStorageListing(context, bucket, storagePath);
     // --- Add edit log ---
     await logEditEvent(
       'Uploaded PDF "$newName" to "$storagePath" in bucket "$bucket"',
@@ -1048,7 +1044,7 @@ Future<void> _pickAndUploadPDF(
     scaffold.showSnackBar(
       const SnackBar(
         content: Text('PDF uploaded!'),
-        backgroundColor: Colors.green,
+        backgroundColor: appSuccess,
         duration: Duration(seconds: 2),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
@@ -1070,7 +1066,7 @@ Future<void> _pickAndUploadPDF(
               ? 'Network error: Please check your internet connection and try again.'
               : 'Upload failed: ${e.toString().replaceAll('Exception: ', '')}',
         ),
-        backgroundColor: Colors.red,
+        backgroundColor: appError,
         duration: const Duration(seconds: 3),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
@@ -1136,6 +1132,7 @@ Future<void> _pickAndUploadAny(
           file,
           fileOptions: const FileOptions(upsert: true),
         );
+    invalidateStorageListing(context, bucket, storagePath);
     // --- Add edit log ---
     await logEditEvent(
       'Uploaded file "$newName" to "$storagePath" in bucket "$bucket"',
@@ -1146,7 +1143,7 @@ Future<void> _pickAndUploadAny(
     scaffold.showSnackBar(
       const SnackBar(
         content: Text('File uploaded!'),
-        backgroundColor: Colors.green,
+        backgroundColor: appSuccess,
         duration: Duration(seconds: 2),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
@@ -1168,7 +1165,7 @@ Future<void> _pickAndUploadAny(
               ? 'Network error: Please check your internet connection and try again.'
               : 'Upload failed: ${e.toString().replaceAll('Exception: ', '')}',
         ),
-        backgroundColor: Colors.red,
+        backgroundColor: appError,
         duration: const Duration(seconds: 3),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
@@ -1249,16 +1246,40 @@ Future<bool> renameItem({
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Renamed successfully!'),
-        backgroundColor: Colors.green,
+        backgroundColor: appSuccess,
       ),
+    );
+    invalidateStorageListing(
+      context,
+      bucket,
+      item.fullPath,
+      isFolder: item.isFolder,
+    );
+    invalidateStorageListing(
+      context,
+      bucket,
+      newFullPath,
+      isFolder: item.isFolder,
     );
     refreshCurrentFolder(context);
     return true;
   } catch (e) {
+    invalidateStorageListing(
+      context,
+      bucket,
+      item.fullPath,
+      isFolder: item.isFolder,
+    );
+    invalidateStorageListing(
+      context,
+      bucket,
+      newFullPath,
+      isFolder: item.isFolder,
+    );
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Rename failed: ${e.toString()}'),
-        backgroundColor: Colors.red,
+        backgroundColor: appError,
       ),
     );
     return false;

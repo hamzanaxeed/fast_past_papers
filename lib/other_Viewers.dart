@@ -231,7 +231,7 @@ class _OtherViewerState extends State<OtherViewer> {
               Expanded(child: Text('Download complete! Saved to $savePath')),
             ],
           ),
-          backgroundColor: Colors.green,
+          backgroundColor: appSuccess,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -275,7 +275,7 @@ class _OtherViewerState extends State<OtherViewer> {
               Expanded(child: Text(_error ?? 'Download failed.')),
             ],
           ),
-          backgroundColor: Colors.red,
+          backgroundColor: appError,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -297,7 +297,7 @@ class _OtherViewerState extends State<OtherViewer> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Could not open in external viewer'),
-          backgroundColor: Colors.red,
+          backgroundColor: appError,
         ),
       );
     }
@@ -348,14 +348,14 @@ class _OtherViewerState extends State<OtherViewer> {
                     children: [
                       const Icon(
                         Icons.error_outline,
-                        color: Colors.red,
+                        color: appError,
                         size: 48,
                       ),
                       const SizedBox(height: 16),
                       const Text(
                         'Unable to preview this file. Try downloading it instead.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, color: Colors.black54),
+                        style: TextStyle(fontSize: 16, color: appTextSecondary),
                       ),
                     ],
                   ),
@@ -398,10 +398,7 @@ class _OtherViewerState extends State<OtherViewer> {
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
                         'Saved to: $_downloadPath',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: Colors.green,
-                        ),
+                        style: const TextStyle(fontSize: 14, color: appSuccess),
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -410,7 +407,7 @@ class _OtherViewerState extends State<OtherViewer> {
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
                         _error!,
-                        style: const TextStyle(fontSize: 14, color: Colors.red),
+                        style: const TextStyle(fontSize: 14, color: appError),
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -441,7 +438,7 @@ class _OtherViewerState extends State<OtherViewer> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('Copied to clipboard'),
-                      backgroundColor: Colors.green,
+                      backgroundColor: appSuccess,
                     ),
                   );
                 },
@@ -481,7 +478,7 @@ class _OtherViewerState extends State<OtherViewer> {
               Center(
                 child: Text(
                   _textError!,
-                  style: const TextStyle(color: Colors.red),
+                  style: const TextStyle(color: appError),
                 ),
               ),
           ],
@@ -505,12 +502,12 @@ class _OtherViewerState extends State<OtherViewer> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.archive, size: 64, color: Colors.orange),
+                const Icon(Icons.archive, size: 64, color: appWarning),
                 const SizedBox(height: 20),
                 Text(
                   'Archive file (.zip/.rar)\nPreview not supported inside app.\nYou can download and open with an appropriate app.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 16, color: Colors.black54),
+                  style: const TextStyle(fontSize: 16, color: appTextSecondary),
                 ),
                 const SizedBox(height: 24),
                 ElevatedButton.icon(
@@ -531,7 +528,7 @@ class _OtherViewerState extends State<OtherViewer> {
                   ),
                   onPressed: _downloading ? null : _downloadAndOpenFile,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.orange,
+                    backgroundColor: appWarning,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
                       vertical: 14,
@@ -548,8 +545,8 @@ class _OtherViewerState extends State<OtherViewer> {
                     child: LinearProgressIndicator(
                       value: _downloadProgress,
                       minHeight: 8,
-                      backgroundColor: Colors.orange.shade100,
-                      color: Colors.orange,
+                      backgroundColor: appWarningSurface,
+                      color: appWarning,
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
@@ -558,7 +555,7 @@ class _OtherViewerState extends State<OtherViewer> {
                     padding: const EdgeInsets.only(top: 16),
                     child: Text(
                       'Saved to: $_downloadPath',
-                      style: const TextStyle(fontSize: 14, color: Colors.green),
+                      style: const TextStyle(fontSize: 14, color: appSuccess),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -567,7 +564,7 @@ class _OtherViewerState extends State<OtherViewer> {
                     padding: const EdgeInsets.only(top: 16),
                     child: Text(
                       _error!,
-                      style: const TextStyle(fontSize: 14, color: Colors.red),
+                      style: const TextStyle(fontSize: 14, color: appError),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -604,7 +601,7 @@ class _OtherViewerState extends State<OtherViewer> {
                 Text(
                   'Preview not supported inside app.\nYou can download and open with an appropriate app.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 16, color: Colors.black54),
+                  style: const TextStyle(fontSize: 16, color: appTextSecondary),
                 ),
                 const SizedBox(height: 24),
                 ElevatedButton.icon(
@@ -647,7 +644,7 @@ class _OtherViewerState extends State<OtherViewer> {
                     padding: const EdgeInsets.only(top: 16),
                     child: Text(
                       'Saved to: $_downloadPath',
-                      style: const TextStyle(fontSize: 14, color: Colors.green),
+                      style: const TextStyle(fontSize: 14, color: appSuccess),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -656,7 +653,7 @@ class _OtherViewerState extends State<OtherViewer> {
                     padding: const EdgeInsets.only(top: 16),
                     child: Text(
                       _error!,
-                      style: const TextStyle(fontSize: 14, color: Colors.red),
+                      style: const TextStyle(fontSize: 14, color: appError),
                       textAlign: TextAlign.center,
                     ),
                   ),

@@ -1,4 +1,4 @@
-// To revert to the old look, restore the original _cardDecoration and gradient in build().
+// To revert to the old look, restore the original _cardDecoration in build().
 import 'other_Viewers.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -19,7 +19,6 @@ import 'view_Logs.dart'; // <-- Add this import
 import 'message_File.dart'; // <-- Add this import
 import 'options_Screen.dart';
 import 'main.dart'; // <-- Import for tempSupabaseClient
-
 
 class LoginType {
   List<String> adminEmails = [];
@@ -85,6 +84,4 @@ class LoginType {
     isAdmin = adminEmails.contains(email);
     isEditor = editorEmails.contains(email) || isAdmin;
   }
-
-
 }

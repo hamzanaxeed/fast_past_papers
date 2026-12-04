@@ -1,5 +1,6 @@
 import 'package:fast_past_papers/intro_Screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart' as fb_auth;
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -18,13 +19,13 @@ import 'dart:io' as io;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(appSystemUiOverlayStyle);
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await Supabase.initialize(
     url: 'https://seutsksnrtvazixtrraq.supabase.co',
-    anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNldXRza3NucnR2YXppeHRycmFxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTExODQ1OTIsImV4cCI6MjA2Njc2MDU5Mn0.AmVZJewqpcB9Om0T0olCDgSCbDr5vzNpWCHeyLL0GPI',
+    anonKey:
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNldXRza3NucnR2YXppeHRycmFxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTExODQ1OTIsImV4cCI6MjA2Njc2MDU5Mn0.AmVZJewqpcB9Om0T0olCDgSCbDr5vzNpWCHeyLL0GPI',
   );
 
   // Define the provider before using it
@@ -37,11 +38,13 @@ void main() async {
     ChangeNotifierProvider<PastPaperProvider>.value(
       value: pastPaperProvider,
       child: MaterialApp(
-        home: hasSeenIntro
-            ? const MyApp()
-            : const into_Screen(),
+        home: hasSeenIntro ? const MyApp() : const into_Screen(),
         debugShowCheckedModeBanner: false,
         theme: appTheme,
+        builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value: appSystemUiOverlayStyle,
+          child: child!,
+        ),
       ),
     ),
   );
@@ -121,7 +124,8 @@ class _MyAppState extends State<MyApp> {
         builder: (ctx) => AlertDialog(
           title: const Text('Update Required'),
           content: const Text(
-              'This version is not the latest. Please update the app for a seamless experience.'),
+            'This version is not the latest. Please update the app for a seamless experience.',
+          ),
           actions: [
             TextButton(
               onPressed: () {
@@ -160,7 +164,8 @@ class _MyAppState extends State<MyApp> {
             child: AlertDialog(
               title: const Text('App Disabled'),
               content: const Text(
-                  'This version of the app is currently disabled. Please update or try again later.'),
+                'This version of the app is currently disabled. Please update or try again later.',
+              ),
               actions: [
                 TextButton(
                   onPressed: () {
@@ -193,7 +198,7 @@ class _MyAppState extends State<MyApp> {
           body: Center(
             child: Text(
               'This version of the app is currently disabled.',
-              style: TextStyle(fontSize: 18, color: Colors.red),
+              style: TextStyle(fontSize: 18, color: appError),
               textAlign: TextAlign.center,
             ),
           ),
@@ -204,6 +209,10 @@ class _MyAppState extends State<MyApp> {
       title: 'Fast Past Papers',
       debugShowCheckedModeBanner: false,
       theme: appTheme,
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: appSystemUiOverlayStyle,
+        child: child!,
+      ),
       // Always show OptionsScreen as the first screen after login
       home: StreamBuilder<fb_auth.User?>(
         stream: fb_auth.FirebaseAuth.instance.authStateChanges(),
@@ -231,9 +240,18 @@ class _MyAppState extends State<MyApp> {
                           context,
                           PageRouteBuilder(
                             pageBuilder: (_, __, ___) => const into_Screen(),
-                            transitionsBuilder: (context, animation, secondaryAnimation, child) {
-                              return FadeTransition(opacity: animation, child: child);
-                            },
+                            transitionsBuilder:
+                                (
+                                  context,
+                                  animation,
+                                  secondaryAnimation,
+                                  child,
+                                ) {
+                                  return FadeTransition(
+                                    opacity: animation,
+                                    child: child,
+                                  );
+                                },
                           ),
                         );
                       },

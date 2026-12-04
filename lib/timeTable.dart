@@ -33,6 +33,8 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
   bool loading = true;
   String? error;
   String currentPath = '';
+  String? _failedPath;
+  int _fetchRequestId = 0;
 
   // --- Admin logic start ---
   List<String> admin_Emails = [];
@@ -105,35 +107,59 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
     fetchEditorEmails();
   }
 
-  Future<void> _fetchItems(String path) async {
+  Future<void> _fetchItems(String path, {bool force = false}) async {
+    final requestId = ++_fetchRequestId;
     setState(() {
       loading = true;
       error = null;
+      _failedPath = null;
     });
     try {
-      final response = await listAllStorageItems(
-        Supabase.instance.client,
-        'timetable',
-        path,
-      );
-      // Filter out .keep and .emptyFolderPlaceholder files
-      final filtered = response
-          .where(
-            (item) =>
-                item.name != '.keep' && item.name != '.emptyFolderPlaceholder',
-          )
-          .toList();
+      final folderItems = await Provider.of<PastPaperProvider>(
+        context,
+        listen: false,
+      ).getFolderListing('timetable', path, force: force);
+      final filtered = folderItems.map(_asStorageObject).toList();
+      if (!mounted || requestId != _fetchRequestId) return;
       setState(() {
         currentPath = path;
+        _failedPath = null;
         items = filtered;
         loading = false;
       });
     } catch (e) {
+      if (!mounted || requestId != _fetchRequestId) return;
       setState(() {
         error = 'Failed to load timetable: $e';
+        _failedPath = path;
         loading = false;
       });
     }
+  }
+
+  FileObject _asStorageObject(FolderFile item) {
+    final name = item.fullPath.split('/').last;
+    final isFolder = name.endsWith('_folder');
+    return FileObject(
+      name: name,
+      bucketId: 'timetable',
+      owner: null,
+      id: item.fullPath,
+      updatedAt: null,
+      createdAt: null,
+      lastAccessedAt: null,
+      metadata: isFolder
+          ? null
+          : const {'mimetype': 'application/octet-stream'},
+      buckets: null,
+    );
+  }
+
+  void _invalidateStoragePath(String path, {bool isFolder = false}) {
+    Provider.of<PastPaperProvider>(
+      context,
+      listen: false,
+    ).invalidateStoragePath('timetable', path, isFolder: isFolder);
   }
 
   bool _isFolder(FileObject file) => file.name.endsWith('_folder');
@@ -276,7 +302,8 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
             fileOptions: const FileOptions(upsert: false),
           );
       await tempFile.delete();
-      await _fetchItems(currentPath);
+      _invalidateStoragePath(folderPath, isFolder: true);
+      await _fetchItems(currentPath, force: true);
     }
   }
 
@@ -289,7 +316,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
             content: Text(
               'Only admins and editors can upload files in Timetable section.',
             ),
-            backgroundColor: Colors.red,
+            backgroundColor: appError,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -307,21 +334,21 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.cloud_upload, size: 48, color: Color(0xFF1976D2)),
+              Icon(Icons.cloud_upload, size: 48, color: appPrimary),
               const SizedBox(height: 16),
               const Text(
                 'Upload File',
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF1976D2),
+                  color: appPrimary,
                   letterSpacing: 0.5,
                 ),
               ),
               const SizedBox(height: 18),
               const Text(
                 'Choose the type of file you want to upload.',
-                style: TextStyle(fontSize: 15, color: Colors.black87),
+                style: TextStyle(fontSize: 15, color: appTextPrimary),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 28),
@@ -335,7 +362,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                         style: TextStyle(color: Colors.white),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Color(0xFF1976D2),
+                        backgroundColor: appPrimary,
                         foregroundColor: Colors.white,
                         elevation: 2,
                         shape: RoundedRectangleBorder(
@@ -362,7 +389,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                         style: TextStyle(color: Colors.white),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Color(0xFF1976D2),
+                        backgroundColor: appPrimary,
                         foregroundColor: Colors.white,
                         elevation: 2,
                         shape: RoundedRectangleBorder(
@@ -385,7 +412,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                 child: const Text(
                   'Cancel',
                   style: TextStyle(
-                    color: Colors.red,
+                    color: appError,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -444,10 +471,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
           backgroundColor: Colors.white,
           title: const Text(
             'Rename Image',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: Colors.deepPurple,
-            ),
+            style: TextStyle(fontWeight: FontWeight.bold, color: appPrimary),
           ),
           content: TextField(
             controller: nameController,
@@ -464,8 +488,8 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
             OutlinedButton(
               onPressed: () => Navigator.pop(ctx, null),
               style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.deepPurple,
-                side: const BorderSide(color: Colors.deepPurple),
+                foregroundColor: appPrimary,
+                side: const BorderSide(color: appPrimary),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -479,7 +503,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                 Navigator.pop(ctx, '$name$ext');
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.deepPurple,
+                backgroundColor: appPrimary,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -521,7 +545,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
           },
         ),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: Colors.deepPurple,
+        backgroundColor: appPrimary,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         margin: const EdgeInsets.all(16),
       );
@@ -535,13 +559,14 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
               file,
               fileOptions: const FileOptions(upsert: true),
             );
+        _invalidateStoragePath(uploadedFilePath);
         progressController.value = 1.0;
         await Future.delayed(const Duration(milliseconds: 700));
         scaffold.hideCurrentSnackBar();
         scaffold.showSnackBar(
           const SnackBar(
             content: Text('Image uploaded!'),
-            backgroundColor: Colors.green,
+            backgroundColor: appSuccess,
             duration: Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
@@ -550,13 +575,13 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
             margin: EdgeInsets.all(16),
           ),
         );
-        await _fetchItems(currentPath);
+        await _fetchItems(currentPath, force: true);
       } catch (e) {
         scaffold.hideCurrentSnackBar();
         scaffold.showSnackBar(
           SnackBar(
             content: Text('Upload failed: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: appError,
             duration: const Duration(seconds: 3),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
@@ -591,10 +616,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
           backgroundColor: Colors.white,
           title: const Text(
             'Rename PDF',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: Colors.deepPurple,
-            ),
+            style: TextStyle(fontWeight: FontWeight.bold, color: appPrimary),
           ),
           content: TextField(
             controller: nameController,
@@ -611,8 +633,8 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
             OutlinedButton(
               onPressed: () => Navigator.pop(ctx, null),
               style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.deepPurple,
-                side: const BorderSide(color: Colors.deepPurple),
+                foregroundColor: appPrimary,
+                side: const BorderSide(color: appPrimary),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -626,7 +648,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                 Navigator.pop(ctx, '$name$ext');
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.deepPurple,
+                backgroundColor: appPrimary,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -668,7 +690,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
           },
         ),
         behavior: SnackBarBehavior.floating,
-        backgroundColor: Colors.deepPurple,
+        backgroundColor: appPrimary,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         margin: const EdgeInsets.all(16),
       );
@@ -682,13 +704,14 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
               file,
               fileOptions: const FileOptions(upsert: true),
             );
+        _invalidateStoragePath(uploadedFilePath);
         progressController.value = 1.0;
         await Future.delayed(const Duration(milliseconds: 700));
         scaffold.hideCurrentSnackBar();
         scaffold.showSnackBar(
           const SnackBar(
             content: Text('PDF uploaded!'),
-            backgroundColor: Colors.green,
+            backgroundColor: appSuccess,
             duration: Duration(seconds: 2),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
@@ -697,13 +720,13 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
             margin: EdgeInsets.all(16),
           ),
         );
-        await _fetchItems(currentPath);
+        await _fetchItems(currentPath, force: true);
       } catch (e) {
         scaffold.hideCurrentSnackBar();
         scaffold.showSnackBar(
           SnackBar(
             content: Text('Upload failed: $e'),
-            backgroundColor: Colors.red,
+            backgroundColor: appError,
             duration: const Duration(seconds: 3),
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
@@ -726,28 +749,25 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
         backgroundColor: Colors.white,
         title: Row(
           children: const [
-            Icon(Icons.delete, color: Colors.red, size: 28),
+            Icon(Icons.delete, color: appError, size: 28),
             SizedBox(width: 10),
             Text(
               'Delete',
-              style: TextStyle(
-                color: Colors.deepPurple,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(color: appPrimary, fontWeight: FontWeight.bold),
             ),
           ],
         ),
         content: Text(
           'Are you sure you want to delete "${file.name.replaceAll('_folder', '')}"?',
-          style: const TextStyle(fontSize: 16, color: Colors.black87),
+          style: const TextStyle(fontSize: 16, color: appTextPrimary),
         ),
         actionsPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         actions: [
           OutlinedButton(
             onPressed: () => Navigator.pop(ctx, false),
             style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.deepPurple,
-              side: const BorderSide(color: Colors.deepPurple),
+              foregroundColor: appPrimary,
+              side: const BorderSide(color: appPrimary),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -757,7 +777,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
+              backgroundColor: appError,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -770,33 +790,29 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
     );
     if (confirm != true) return;
 
+    final objectPath = currentPath.isEmpty
+        ? file.name
+        : '$currentPath/${file.name}';
     try {
       if (isFolder) {
-        final folderPath = currentPath.isEmpty
-            ? file.name
-            : '$currentPath/${file.name}';
-        await _deleteFolderRecursively(folderPath);
+        await _deleteFolderRecursively(objectPath);
       } else {
-        final filePath = currentPath.isEmpty
-            ? file.name
-            : '$currentPath/${file.name}';
         await Supabase.instance.client.storage.from('timetable').remove([
-          filePath,
+          objectPath,
         ]);
       }
+      _invalidateStoragePath(objectPath, isFolder: isFolder);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Deleted "${file.name.replaceAll('_folder', '')}"'),
-          backgroundColor: Colors.green,
+          backgroundColor: appSuccess,
         ),
       );
-      await _fetchItems(currentPath);
+      await _fetchItems(currentPath, force: true);
     } catch (e) {
+      _invalidateStoragePath(objectPath, isFolder: isFolder);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Delete failed: $e'),
-          backgroundColor: Colors.red,
-        ),
+        SnackBar(content: Text('Delete failed: $e'), backgroundColor: appError),
       );
     }
   }
@@ -866,26 +882,22 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
     String newName, {
     required bool isFolder,
   }) async {
+    final oldPath = currentPath.isEmpty
+        ? file.name
+        : '$currentPath/${file.name}';
+    final parentPath = oldPath.contains('/')
+        ? oldPath.substring(0, oldPath.lastIndexOf('/'))
+        : '';
+    final targetName = isFolder && !newName.endsWith('_folder')
+        ? '${newName}_folder'
+        : newName;
+    final newPath = parentPath.isEmpty ? targetName : '$parentPath/$targetName';
     setState(() {
       loading = true;
       error = null;
     });
     try {
       if (isFolder) {
-        // Ensure _folder suffix
-        final newFolderName = newName.endsWith('_folder')
-            ? newName
-            : '${newName}_folder';
-        final oldPath = currentPath.isEmpty
-            ? file.name
-            : '$currentPath/${file.name}';
-        final parentPath = oldPath.contains('/')
-            ? oldPath.substring(0, oldPath.lastIndexOf('/'))
-            : '';
-        final newPath = parentPath.isEmpty
-            ? newFolderName
-            : '$parentPath/$newFolderName';
-
         // Recursively copy all contents to new folder path
         await _copyFolderRecursively(oldPath, newPath);
 
@@ -894,25 +906,22 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
         // Recursively delete old folder and its contents
         await _deleteFolderRecursively(oldPath);
       } else {
-        final oldPath = currentPath.isEmpty
-            ? file.name
-            : '$currentPath/${file.name}';
-        final parentPath = oldPath.contains('/')
-            ? oldPath.substring(0, oldPath.lastIndexOf('/'))
-            : '';
-        final newPath = parentPath.isEmpty ? newName : '$parentPath/$newName';
         await Supabase.instance.client.storage
             .from('timetable')
             .move(oldPath, newPath);
       }
-      await _fetchItems(currentPath);
+      _invalidateStoragePath(oldPath, isFolder: isFolder);
+      _invalidateStoragePath(newPath, isFolder: isFolder);
+      await _fetchItems(currentPath, force: true);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Renamed successfully!'),
-          backgroundColor: Colors.green,
+          backgroundColor: appSuccess,
         ),
       );
     } catch (e) {
+      _invalidateStoragePath(oldPath, isFolder: isFolder);
+      _invalidateStoragePath(newPath, isFolder: isFolder);
       setState(() {
         error = 'Failed to rename: $e';
         loading = false;
@@ -920,7 +929,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Failed to rename: $e'),
-          backgroundColor: Colors.red,
+          backgroundColor: appError,
         ),
       );
     }
@@ -969,7 +978,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Only logged-in users can share feedback.'),
-            backgroundColor: Colors.red,
+            backgroundColor: appError,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -1069,7 +1078,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                                             Navigator.pop(ctx2, true),
                                         child: const Text(
                                           'Delete',
-                                          style: TextStyle(color: Colors.red),
+                                          style: TextStyle(color: appError),
                                         ),
                                       ),
                                     ],
@@ -1079,24 +1088,30 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                                   var deletedCount = 0;
                                   Object? firstError;
                                   for (final file in selectedFiles) {
+                                    final objectPath = currentPath.isEmpty
+                                        ? file.name
+                                        : '$currentPath/${file.name}';
+                                    final isFolder = _isFolder(file);
                                     try {
-                                      if (_isFolder(file)) {
-                                        final folderPath = currentPath.isEmpty
-                                            ? file.name
-                                            : '$currentPath/${file.name}';
+                                      if (isFolder) {
                                         await _deleteFolderRecursively(
-                                          folderPath,
+                                          objectPath,
                                         );
                                       } else {
-                                        final filePath = currentPath.isEmpty
-                                            ? file.name
-                                            : '$currentPath/${file.name}';
                                         await Supabase.instance.client.storage
                                             .from('timetable')
-                                            .remove([filePath]);
+                                            .remove([objectPath]);
                                       }
+                                      _invalidateStoragePath(
+                                        objectPath,
+                                        isFolder: isFolder,
+                                      );
                                       deletedCount++;
                                     } catch (error) {
+                                      _invalidateStoragePath(
+                                        objectPath,
+                                        isFolder: isFolder,
+                                      );
                                       firstError ??= error;
                                     }
                                   }
@@ -1110,15 +1125,15 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                                             : 'Deleted $deletedCount item(s); failed to delete $failedCount. $firstError',
                                       ),
                                       backgroundColor: failedCount == 0
-                                          ? Colors.green
-                                          : Colors.red,
+                                          ? appSuccess
+                                          : appError,
                                     ),
                                   );
                                   setState(() {
                                     _selectionMode = false;
                                     _selectedItems.clear();
                                   });
-                                  await _fetchItems(currentPath);
+                                  await _fetchItems(currentPath, force: true);
                                 }
                               },
                       ),
@@ -1148,7 +1163,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                               children: const [
                                 Icon(
                                   Icons.feedback_outlined,
-                                  color: Color(0xFF1976D2),
+                                  color: appPrimary,
                                 ),
                                 SizedBox(width: 10),
                                 Text('Feedback'),
@@ -1160,10 +1175,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                               value: 'log',
                               child: Row(
                                 children: const [
-                                  Icon(
-                                    Icons.list_alt,
-                                    color: Color(0xFF1976D2),
-                                  ),
+                                  Icon(Icons.list_alt, color: appPrimary),
                                   SizedBox(width: 10),
                                   Text('View Logs'),
                                 ],
@@ -1174,7 +1186,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                               value: 'message',
                               child: Row(
                                 children: const [
-                                  Icon(Icons.message, color: Color(0xFF1976D2)),
+                                  Icon(Icons.message, color: appPrimary),
                                   SizedBox(width: 10),
                                   Text('Manage Messages'),
                                 ],
@@ -1185,10 +1197,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                               value: 'upload_file',
                               child: Row(
                                 children: const [
-                                  Icon(
-                                    Icons.upload_file,
-                                    color: Color(0xFF1976D2),
-                                  ),
+                                  Icon(Icons.upload_file, color: appPrimary),
                                   SizedBox(width: 10),
                                   Text('Upload File'),
                                 ],
@@ -1201,7 +1210,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                                 children: const [
                                   Icon(
                                     Icons.create_new_folder,
-                                    color: Colors.deepPurple,
+                                    color: appPrimary,
                                   ),
                                   SizedBox(width: 10),
                                   Text('Create Folder'),
@@ -1212,7 +1221,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                             value: 'logout',
                             child: Row(
                               children: const [
-                                Icon(Icons.logout, color: Color(0xFF1976D2)),
+                                Icon(Icons.logout, color: appPrimary),
                                 SizedBox(width: 10),
                                 Text('Logout'),
                               ],
@@ -1222,10 +1231,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                             value: 'about_us',
                             child: Row(
                               children: const [
-                                Icon(
-                                  Icons.contact_mail,
-                                  color: Color(0xFF1976D2),
-                                ),
+                                Icon(Icons.contact_mail, color: appPrimary),
                                 SizedBox(width: 10),
                                 Text('About Us'),
                               ],
@@ -1241,9 +1247,29 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                       ? const Center(child: CircularProgressIndicator())
                       : error != null
                       ? Center(
-                          child: Text(
-                            error!,
-                            style: const TextStyle(color: Colors.red),
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  error!,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  onPressed: () => _fetchItems(
+                                    _failedPath ?? currentPath,
+                                    force: true,
+                                  ),
+                                  icon: const Icon(Icons.refresh),
+                                  label: const Text('Retry'),
+                                ),
+                              ],
+                            ),
                           ),
                         )
                       : items.isEmpty
@@ -1262,7 +1288,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w500,
-                                  color: Color(0xFF526174),
+                                  color: appTextSecondary,
                                 ),
                               ),
                             ],
@@ -1296,7 +1322,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                                               ListTile(
                                                 leading: const Icon(
                                                   Icons.select_all,
-                                                  color: Colors.deepPurple,
+                                                  color: appPrimary,
                                                 ),
                                                 title: const Text(
                                                   'Select More',
@@ -1314,7 +1340,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                                               ListTile(
                                                 leading: const Icon(
                                                   Icons.delete,
-                                                  color: Colors.red,
+                                                  color: appError,
                                                 ),
                                                 title: const Text('Delete'),
                                                 onTap: () async {
@@ -1328,7 +1354,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                                                 leading: const Icon(
                                                   Icons
                                                       .drive_file_rename_outline,
-                                                  color: Colors.deepPurple,
+                                                  color: appPrimary,
                                                 ),
                                                 title: const Text('Rename'),
                                                 onTap: () async {
@@ -1415,7 +1441,7 @@ class _TimeTableScreenState extends State<TimeTableScreen> {
                                           ? FontWeight.bold
                                           : FontWeight.w600,
                                       fontSize: isFolder ? 20 : 18,
-                                      color: const Color(0xFF172B43),
+                                      color: appTextPrimary,
                                       letterSpacing: 0.2,
                                     ),
                                   ),

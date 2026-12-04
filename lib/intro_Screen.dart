@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fast_past_papers/main.dart';
 import 'log.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
-
 
 class into_Screen extends StatefulWidget {
   const into_Screen({super.key});
@@ -19,6 +19,7 @@ class _into_ScreenState extends State<into_Screen> {
     super.initState();
     logUserEvent('Intro Screen Opened');
   }
+
   Future<void> _launchEmail() async {
     await logUserEvent('Clicked Email', details: 'intro screen');
     final Uri emailUri = Uri(
@@ -41,10 +42,12 @@ class _into_ScreenState extends State<into_Screen> {
               onPressed: () {
                 Navigator.pop(context);
                 Clipboard.setData(
-                    const ClipboardData(text: 'l230618@lhr.nu.edu.pk'));
+                  const ClipboardData(text: 'l230618@lhr.nu.edu.pk'),
+                );
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                      content: Text('Email address copied to clipboard.')),
+                    content: Text('Email address copied to clipboard.'),
+                  ),
                 );
               },
               child: const Text('Copy Email'),
@@ -61,7 +64,8 @@ class _into_ScreenState extends State<into_Screen> {
 
   Future<void> _launchLinkedIn() async {
     await logUserEvent('Clicked LinkedIn', details: 'intro screen');
-    const url = 'https://www.linkedin.com/in/hamza-naveed-3aa01b289?lipi=urn%3Ali%3Apage%3Ad_flagship3_profile_view_base_contact_details%3BshURbEmgS%2BylqPOif7kdjQ%3D%3D';
+    const url =
+        'https://www.linkedin.com/in/hamza-naveed-3aa01b289?lipi=urn%3Ali%3Apage%3Ad_flagship3_profile_view_base_contact_details%3BshURbEmgS%2BylqPOif7kdjQ%3D%3D';
     final uri = Uri.parse(url);
 
     bool launched = false;
@@ -91,7 +95,9 @@ class _into_ScreenState extends State<into_Screen> {
                 Navigator.pop(context);
                 Clipboard.setData(const ClipboardData(text: url));
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('LinkedIn URL copied to clipboard.')),
+                  const SnackBar(
+                    content: Text('LinkedIn URL copied to clipboard.'),
+                  ),
                 );
               },
               child: const Text('Copy Link'),
@@ -109,9 +115,7 @@ class _into_ScreenState extends State<into_Screen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("About Fast Past Papers"),
-      ),
+      appBar: AppBar(title: const Text("About Fast Past Papers")),
       body: AnimatedOpacity(
         opacity: 1,
         duration: const Duration(milliseconds: 400),
@@ -129,29 +133,24 @@ class _into_ScreenState extends State<into_Screen> {
                 const SizedBox(height: 10),
                 Text(
                   "Fast Past Papers\n"
-                      "A smart and organized app that contains all past paper questions arranged topic-wise, removing the hassle of searching through entire papers.\n\n"
-
-                      "Organized by Year\n"
-                      "Questions are sorted in descending order by year, making it easier to focus on recent content first.\n\n"
-
-                      "Offline Access\n"
-                      "You can download past papers for offline use for easy access anytime.\n\n"
-
-                      "Timetable Feature\n"
-                      "View your timetable directly in the app and download it for offline reference.\n\n"
-
-                      "CGPA/SGPA Calculator\n"
-                      "Easily calculate your CGPA/SGPA and set a target CGPA/SGPA to help you plan your studies more effectively.\n\n"
-
-                      "Feedback & Contributions\n"
-                      "If you want to contribute or have any queries, you can easily send feedback from within the app.\n\n"
-
-                      "Account Features\n"
-                      "By creating an account, you can contribute solutions, add questions, or submit feedback. Guest users can view content but cannot contribute or send feedback.\n\n"
-
-                      "Become an Editor\n"
-                      "If you're interested, you can also apply to become an editor and help manage or verify content.\n",
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.55),
+                  "A smart and organized app that contains all past paper questions arranged topic-wise, removing the hassle of searching through entire papers.\n\n"
+                  "Organized by Year\n"
+                  "Questions are sorted in descending order by year, making it easier to focus on recent content first.\n\n"
+                  "Offline Access\n"
+                  "You can download past papers for offline use for easy access anytime.\n\n"
+                  "Timetable Feature\n"
+                  "View your timetable directly in the app and download it for offline reference.\n\n"
+                  "CGPA/SGPA Calculator\n"
+                  "Easily calculate your CGPA/SGPA and set a target CGPA/SGPA to help you plan your studies more effectively.\n\n"
+                  "Feedback & Contributions\n"
+                  "If you want to contribute or have any queries, you can easily send feedback from within the app.\n\n"
+                  "Account Features\n"
+                  "By creating an account, you can contribute solutions, add questions, or submit feedback. Guest users can view content but cannot contribute or send feedback.\n\n"
+                  "Become an Editor\n"
+                  "If you're interested, you can also apply to become an editor and help manage or verify content.\n",
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyLarge?.copyWith(height: 1.55),
                 ),
 
                 const SizedBox(height: 10),
@@ -159,8 +158,11 @@ class _into_ScreenState extends State<into_Screen> {
                   TextSpan(
                     children: [
                       TextSpan(
-                        text: "If you want any detail information about the app, you can contact us via email at ",
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.55),
+                        text:
+                            "If you want any detail information about the app, you can contact us via email at ",
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyLarge?.copyWith(height: 1.55),
                       ),
                       WidgetSpan(
                         alignment: PlaceholderAlignment.middle,
@@ -170,7 +172,7 @@ class _into_ScreenState extends State<into_Screen> {
                             "l230618@lhr.nu.edu.pk",
                             style: const TextStyle(
                               fontSize: 16,
-                              color: Colors.blue,
+                              color: appPrimary,
                               decoration: TextDecoration.underline,
                             ),
                           ),
@@ -178,11 +180,15 @@ class _into_ScreenState extends State<into_Screen> {
                       ),
                       TextSpan(
                         text: ".\n",
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.55),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyLarge?.copyWith(height: 1.55),
                       ),
                       TextSpan(
                         text: "LinkedIn: ",
-                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.55),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodyLarge?.copyWith(height: 1.55),
                       ),
                       WidgetSpan(
                         alignment: PlaceholderAlignment.middle,
@@ -192,7 +198,7 @@ class _into_ScreenState extends State<into_Screen> {
                             "Hamza Naveed",
                             style: const TextStyle(
                               fontSize: 16,
-                              color: Colors.blue,
+                              color: appPrimary,
                               decoration: TextDecoration.underline,
                               fontWeight: FontWeight.w500,
                             ),
@@ -239,7 +245,10 @@ class _into_ScreenState extends State<into_Screen> {
                       );
                     },
                     style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 28,
+                        vertical: 14,
+                      ),
                     ),
                     child: const Text("Continue to Login"),
                   ),
